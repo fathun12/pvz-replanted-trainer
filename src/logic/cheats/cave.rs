@@ -1,0 +1,231 @@
+use crate::logic::error::{Error, Result};
+use crate::logic::process::Process;
+use crate::logic::scan::{self, Pattern};
+
+const JUMP: usize = 5;
+const SLOT: usize = 192;
+const REQUEST: usize = SLOT + 8;
+const WIN: usize = SLOT + 12;
+const STORE_RCX: [u8; 7] = [0x48, 0x89, 0x0D, (SLOT - 7) as u8, 0, 0, 0];
+const MAX_DAMAGE: [u8; 5] = [0xBA, 0x40, 0x42, 0x0F, 0x00];
+
+pub struct Hook {
+    target: usize,
+    original: Vec<u8>,
+    patch: Vec<u8>,
+    slot: usize,
+}
+
+fn branch(opcode: u8, from: usize, to: usize) -> Result<[u8; JUMP]> {
+    let distance = i32::try_from(to as i64 - (from + JUMP) as i64).map_err(|_| Error::Range)?;
+    let mut code = [opcode, 0, 0, 0, 0];
+    code[1..].copy_from_slice(&distance.to_le_bytes());
+    Ok(code)
+}
+
+fn jump(from: usize, to: usize) -> Result<[u8; JUMP]> {
+    branch(0xE9, from, to)
+}
+
+fn speed_stub(address: usize) -> Vec<u8> {
+    let read = (REQUEST - 13) as u32;
+    let clear = (REQUEST - 27) as u32;
+    [
+        &[0x8B, 0x05][..],
+        &read.to_le_bytes(),
+        &[0x85, 0xC0, 0x74, 0x26, 0xC7, 0x05],
+        &clear.to_le_bytes(),
+        &[0, 0, 0, 0, 0x51, 0x52, 0x48, 0x83, 0xEC, 0x28, 0x66, 0x0F, 0x6E, 0xC0, 0x48, 0xB8],
+        &(address as u64).to_le_bytes(),
+        &[0xFF, 0xD0, 0x48, 0x83, 0xC4, 0x28, 0x5A, 0x59],
+    ]
+    .concat()
+}
+
+fn win_stub(address: usize, start: usize) -> Vec<u8> {
+    let test = (WIN - start - 7) as u32;
+    let clear = (WIN - start - 28) as u32;
+    [
+        &[0x83, 0x3D][..],
+        &test.to_le_bytes(),
+        &[0x00, 0x74, 0x3F],
+        &[0x80, 0xB9, 0x18, 0x01, 0, 0, 0, 0x75, 0x36],
+        &[0xC7, 0x05],
+        &clear.to_le_bytes(),
+        &[0, 0, 0, 0],
+        &[0x83, 0xB9, 0x44, 0x02, 0, 0, 0, 0x7F, 0x23],
+        &[0x80, 0xB9, 0x48, 0x02, 0, 0, 0, 0x75, 0x1A],
+        &[0x51, 0x52, 0x48, 0x83, 0xEC, 0x28, 0x31, 0xD2, 0x48, 0xB8],
+        &(address as u64).to_le_bytes(),
+        &[0xFF, 0xD0, 0x48, 0x83, 0xC4, 0x28, 0x5A, 0x59],
+    ]
+    .concat()
+}
+
+fn collect_stub(address: usize) -> Vec<u8> {
+    [
+        &[0x8B, 0x81, 0xB0, 0, 0, 0, 0xFF, 0xC8, 0x83, 0xF8, 0x05, 0x77, 0x3B][..],
+        &[0x80, 0xB9, 0xA8, 0, 0, 0, 0, 0x75, 0x32],
+        &[0x80, 0xB9, 0x8C, 0, 0, 0, 0, 0x75, 0x29],
+        &[0x51, 0x52, 0x48, 0x83, 0xEC, 0x38, 0x31, 0xD2, 0x41, 0xB0, 0x01, 0x45, 0x31, 0xC9],
+        &[0x48, 0xC7, 0x44, 0x24, 0x20, 0, 0, 0, 0, 0x48, 0xB8],
+        &(address as u64).to_le_bytes(),
+        &[0xFF, 0xD0, 0x48, 0x83, 0xC4, 0x38, 0x5A, 0x59],
+    ]
+    .concat()
+}
+
+impl Hook {
+    pub fn plant_anywhere(process: &Process, signature: &str) -> Result<Self> {
+        const ALLOW_INSIDE_GRID: [u8; 14] = [
+            0x83, 0xFA, 0x08, 0x77, 0x09, 0x41, 0x83, 0xF8, 0x05, 0x77, 0x03, 0x31, 0xC0, 0xC3,
+        ];
+        Self::prepare(process, signature, &ALLOW_INSIDE_GRID, 6)
+    }
+
+    pub fn auto_collect(process: &Process, update: &str, collect: &str) -> Result<Self> {
+        let pattern = Pattern::parse(collect).ok_or(Error::Signature(0))?;
+        let address = process.module.base + scan::unique(&pattern, &process.image())?;
+        Self::prepare(process, update, &collect_stub(address), 6)
+    }
+    pub fn set_win(&self, process: &Process, pending: bool) -> Result<()> {
+        process.write(self.slot + WIN - SLOT, &i32::from(pending).to_le_bytes())
+    }
+
+    pub fn win_pending(&self, process: &Process) -> bool {
+        process
+            .read(self.slot + WIN - SLOT)
+            .is_ok_and(|bytes| i32::from_le_bytes(bytes) != 0)
+    }
+
+    pub fn capture_rcx(
+        process: &Process,
+        signature: &str,
+        setter: Option<usize>,
+        fade: Option<usize>,
+    ) -> Result<Self> {
+        let mut prefix = STORE_RCX.to_vec();
+        if let Some(address) = setter {
+            prefix.extend(speed_stub(address));
+        }
+        if let Some(address) = fade {
+            prefix.extend(win_stub(address, prefix.len()));
+        }
+        let hook = Self::prepare(process, signature, &prefix, 6)?;
+        hook.set(process, true)?;
+        Ok(hook)
+    }
+
+    pub fn request_speed(&self, process: &Process, value: f32) -> Result<()> {
+        process.write(self.slot + REQUEST - SLOT, &value.to_le_bytes())
+    }
+
+    pub fn override_damage(process: &Process, signature: &str) -> Result<Self> {
+        Self::prepare(process, signature, &MAX_DAMAGE, JUMP)
+    }
+
+    pub fn overwrite(process: &Process, signature: &str, at: usize, patch: &[u8]) -> Result<Self> {
+        let pattern = Pattern::parse(signature).ok_or(Error::Signature(0))?;
+        let image = process.image();
+        let start = scan::unique(&pattern, &image)? + at;
+        Ok(Self {
+            target: process.module.base + start,
+            original: image[start..start + patch.len()].to_vec(),
+            patch: patch.to_vec(),
+            slot: 0,
+        })
+    }
+
+    pub fn redirect_calls(
+        process: &Process,
+        signature: &str,
+        sources: &[usize],
+        reference: usize,
+    ) -> Result<Vec<Self>> {
+        let pattern = Pattern::parse(signature).ok_or(Error::Signature(0))?;
+        let image = process.image();
+        let index = scan::unique(&pattern, &image)?;
+        let base = process.module.base;
+        let destination = base
+            + scan::rip_relative(&image, index + reference, 1, JUMP).ok_or(Error::Range)?;
+        sources
+            .iter()
+            .map(|&source| {
+                let start = index + source;
+                let target = base + start;
+                Ok(Self {
+                    target,
+                    original: image[start..start + JUMP].to_vec(),
+                    patch: branch(0xE8, target, destination)?.to_vec(),
+                    slot: 0,
+                })
+            })
+            .collect()
+    }
+
+    fn prepare(process: &Process, signature: &str, prefix: &[u8], stolen: usize) -> Result<Self> {
+        let pattern = Pattern::parse(signature).ok_or(Error::Signature(0))?;
+        let image = process.image();
+        let index = scan::unique(&pattern, &image)?;
+        let original = image[index..index + stolen].to_vec();
+        Self::detour(process, process.module.base + index, original, prefix)
+    }
+
+    pub fn scale_time(process: &Process, setter: usize) -> Result<Self> {
+        const SKIP: usize = 11;
+        const EXPECTED: [u8; 5] = [0x0F, 0x29, 0x74, 0x24, 0x20];
+        const SCALE: [u8; 16] = [
+            0xF3, 0x0F, 0x11, 0x05, (SLOT - 8) as u8, 0, 0, 0,
+            0xF3, 0x0F, 0x59, 0x05, (SLOT + 4 - 16) as u8, 0, 0, 0,
+        ];
+        let target = setter + SKIP;
+        if process.read::<5>(target)? != EXPECTED {
+            return Err(Error::Patch);
+        }
+        let hook = Self::detour(process, target, EXPECTED.to_vec(), &SCALE)?;
+        hook.set_factor(process, 1.0)?;
+        hook.set(process, true)?;
+        Ok(hook)
+    }
+
+    pub fn set_factor(&self, process: &Process, value: f32) -> Result<()> {
+        process.write(self.slot + 4, &value.to_le_bytes())
+    }
+
+    pub fn base(&self, process: &Process) -> Result<f32> {
+        process.read(self.slot).map(f32::from_le_bytes)
+    }
+
+    fn detour(process: &Process, target: usize, original: Vec<u8>, prefix: &[u8]) -> Result<Self> {
+        let stolen = original.len();
+        let cave = process.allocate_near(SLOT + 16)?;
+        let back = jump(cave + prefix.len() + stolen, target + stolen)?;
+        process.write(cave, &[prefix, original.as_slice(), back.as_slice()].concat())?;
+
+        let mut patch = vec![0x90; stolen];
+        patch[..JUMP].copy_from_slice(&jump(target, cave)?);
+
+        Ok(Self { target, original, patch, slot: cave + SLOT })
+    }
+
+    pub fn slot(&self) -> usize {
+        self.slot
+    }
+
+    pub fn set(&self, process: &Process, on: bool) -> Result<()> {
+        let (wanted, expected) = if on {
+            (&self.patch, &self.original)
+        } else {
+            (&self.original, &self.patch)
+        };
+        let mut current = vec![0; wanted.len()];
+        process.read_into(self.target, &mut current)?;
+        if current == *wanted {
+            Ok(())
+        } else if current == *expected {
+            process.write(self.target, wanted)
+        } else {
+            Err(Error::Patch)
+        }
+    }
+}

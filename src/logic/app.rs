@@ -1,0 +1,203 @@
+use super::cheats::{self, CATALOG, Effect, Hook, PATCHES};
+use super::error::Result;
+use super::game::{MODULE_NAME, PROCESS_NAME, signatures};
+use super::process::Process;
+use std::thread;
+use std::time::Duration;
+
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum WinState {
+    #[default]
+    Unavailable,
+    Ready,
+    Waiting,
+}
+
+struct Session {
+    process: Process,
+    board: Result<Hook>,
+    patches: [Option<Result<Vec<Hook>>>; PATCHES.len()],
+    scale: Result<Hook>,
+    factor: f32,
+    fade: Result<usize>,
+}
+
+impl Session {
+    fn attach() -> Option<Self> {
+        let process = Process::attach(PROCESS_NAME, MODULE_NAME).ok()?;
+        let setter = cheats::setter(&process);
+        let fade = cheats::fade_out(&process);
+        let board = Hook::capture_rcx(
+            &process,
+            signatures::BOARD_UPDATE,
+            setter.as_ref().ok().copied(),
+            fade.as_ref().ok().copied(),
+        );
+        let scale = setter.and_then(|address| Hook::scale_time(&process, address));
+        let factor = cheats::NORMAL;
+        Some(Self { process, board, patches: Default::default(), scale, factor, fade })
+    }
+
+    fn win_state(&self) -> WinState {
+        match (&self.board, &self.fade) {
+            (Ok(board), Ok(_)) if board.win_pending(&self.process) => WinState::Waiting,
+            (Ok(board), Ok(_)) if cheats::in_level(&self.process, board.slot()) => WinState::Ready,
+            _ => WinState::Unavailable,
+        }
+    }
+
+    fn toggle_win(&self) {
+        let state = self.win_state();
+        if let Ok(board) = &self.board
+            && state != WinState::Unavailable
+        {
+            let _ = board.set_win(&self.process, state == WinState::Ready);
+        }
+    }
+
+    fn apply(&mut self, enabled: &[bool], factor: f32) -> String {
+        let slot = match &self.board {
+            Ok(hook) => hook.slot(),
+            Err(error) => return format!("{error:?}"),
+        };
+        let active: Vec<Effect> = CATALOG
+            .iter()
+            .zip(enabled)
+            .filter_map(|(feature, &on)| feature.effect.filter(|_| on))
+            .collect();
+        for &effect in &active {
+            cheats::apply(&self.process, slot, effect);
+        }
+        let mut failure = None;
+        for (state, patch) in self.patches.iter_mut().zip(PATCHES) {
+            let on = active
+                .iter()
+                .any(|effect| matches!(effect, Effect::Patch(found) if *found == patch));
+            if on && state.is_none() {
+                *state = Some(patch.install(&self.process));
+            }
+            let error = match state {
+                Some(Ok(hooks)) => hooks
+                    .iter()
+                    .try_for_each(|hook| hook.set(&self.process, on))
+                    .err()
+                    .map(|error| format!("{patch:?}: {error:?}")),
+                Some(Err(error)) if on => Some(format!("{patch:?}: {error:?}")),
+                _ => None,
+            };
+            failure = failure.or(error);
+        }
+        let fast = active.iter().any(|effect| matches!(effect, Effect::GameSpeed));
+        failure = failure.or(self.set_speed(if fast { factor } else { cheats::NORMAL }));
+        failure = failure.or(self.fade.as_ref().err().map(|error| format!("Win: {error:?}")));
+        failure.unwrap_or_else(|| cheats::readout(&self.process, slot))
+    }
+
+    fn set_speed(&mut self, wanted: f32) -> Option<String> {
+        let scale = match &self.scale {
+            Ok(hook) => hook,
+            Err(error) => {
+                return (wanted != cheats::NORMAL).then(|| format!("Speed: {error:?}"));
+            }
+        };
+        let board = self.board.as_ref().ok()?;
+        if let Err(error) = scale.set_factor(&self.process, wanted) {
+            return Some(format!("Speed: {error:?}"));
+        }
+        if wanted == self.factor || !cheats::is_running(&self.process, board.slot()) {
+            return None;
+        }
+        let base = scale.base(&self.process).ok()?;
+        if base > 0.0 {
+            board.request_speed(&self.process, base).ok()?;
+        } else if wanted != cheats::NORMAL {
+            return Some("Atur ulang speed game".into());
+        }
+        self.factor = wanted;
+        None
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        if self.factor != cheats::NORMAL {
+            self.set_speed(cheats::NORMAL);
+            thread::sleep(Duration::from_millis(100));
+        }
+        let patches = self.patches.iter().flatten().flatten().flatten();
+        for hook in self.board.iter().chain(self.scale.iter()).chain(patches) {
+            let _ = hook.set(&self.process, false);
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct App {
+    enabled: [bool; CATALOG.len()],
+    choice: usize,
+    session: Option<Session>,
+    detail: Option<String>,
+    win: WinState,
+}
+
+impl App {
+    pub fn refresh(&mut self) -> bool {
+        let connected = self.session.is_some();
+        match &self.session {
+            Some(session) if !session.process.is_alive() => *self = Self::default(),
+            Some(_) => {}
+            None => self.session = Session::attach(),
+        }
+        let factor = self.factor();
+        let detail = self.session.as_mut().map(|session| session.apply(&self.enabled, factor));
+        let win = self.session.as_ref().map(Session::win_state).unwrap_or_default();
+        let changed =
+            connected != self.session.is_some() || detail != self.detail || win != self.win;
+        self.detail = detail;
+        self.win = win;
+        changed
+    }
+
+    pub fn shutdown(&mut self) {
+        self.session = None;
+    }
+
+    pub fn win(&mut self) {
+        if let Some(session) = &self.session {
+            session.toggle_win();
+            self.win = session.win_state();
+        }
+    }
+
+    pub fn win_state(&self) -> WinState {
+        self.win
+    }
+
+    pub fn toggle(&mut self, index: usize) {
+        if let Some(state) = self.enabled.get_mut(index) {
+            *state = !*state;
+        }
+    }
+
+    pub fn choose(&mut self, index: usize) {
+        if index < cheats::FACTORS.len() {
+            self.choice = index;
+        }
+    }
+
+    pub fn factor(&self) -> f32 {
+        cheats::FACTORS[self.choice]
+    }
+
+    pub fn is_enabled(&self, index: usize) -> bool {
+        self.enabled.get(index).copied().unwrap_or_default()
+    }
+
+    pub fn is_connected(&self) -> bool {
+        self.session.is_some()
+    }
+
+    pub fn detail(&self) -> Option<&str> {
+        self.detail.as_deref()
+    }
+}

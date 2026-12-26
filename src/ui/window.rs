@@ -1,0 +1,235 @@
+use super::canvas::{self, Canvas};
+use super::controls::{self, HEIGHT, Target, WIDTH};
+use super::{theme, titlebar};
+use crate::logic::app::App;
+use crate::logic::cheats::CATALOG;
+use std::cell::RefCell;
+use std::ptr::{null, null_mut};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::Graphics::Dwm::*;
+use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::Graphics::GdiPlus::*;
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows_sys::Win32::UI::HiDpi::*;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+use windows_sys::w;
+
+#[derive(Default)]
+struct View {
+    app: App,
+    hover: Option<Target>,
+    menu: bool,
+}
+
+thread_local! {
+    static VIEW: RefCell<View> = RefCell::default();
+}
+
+pub fn run() {
+    unsafe {
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+        let mut token = 0;
+        let mut input: GdiplusStartupInput = std::mem::zeroed();
+        input.GdiplusVersion = 1;
+        GdiplusStartup(&mut token, &input, null_mut());
+
+        let instance = GetModuleHandleW(null());
+        let class = w!("PvzReplantedTrainer");
+        let mut spec: WNDCLASSW = std::mem::zeroed();
+        spec.lpfnWndProc = Some(procedure);
+        spec.hInstance = instance;
+        spec.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
+        spec.lpszClassName = class;
+        RegisterClassW(&spec);
+
+        let window = CreateWindowExW(
+            0,
+            class,
+            w!("PvZ Replanted Trainer"),
+            WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX,
+            0,
+            0,
+            0,
+            0,
+            null_mut(),
+            null_mut(),
+            instance,
+            null(),
+        );
+        if !window.is_null() {
+            let corner = DWMWCP_ROUND;
+            DwmSetWindowAttribute(
+                window,
+                DWMWA_WINDOW_CORNER_PREFERENCE as u32,
+                (&raw const corner).cast(),
+                size_of_val(&corner) as u32,
+            );
+            let dpi = GetDpiForWindow(window) as i32;
+            let (width, height) = (WIDTH * dpi / 96, HEIGHT * dpi / 96);
+            SetWindowPos(
+                window,
+                null_mut(),
+                (GetSystemMetrics(SM_CXSCREEN) - width) / 2,
+                (GetSystemMetrics(SM_CYSCREEN) - height) / 2,
+                width,
+                height,
+                SWP_NOZORDER,
+            );
+            ShowWindow(window, SW_SHOW);
+            for (id, key) in (0..CATALOG.len()).zip(VK_F1..) {
+                RegisterHotKey(window, id as i32, MOD_NOREPEAT, key.into());
+            }
+            SetTimer(window, 1, 100, None);
+
+            let mut message: MSG = std::mem::zeroed();
+            while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+        GdiplusShutdown(token);
+    }
+}
+
+fn logical(window: HWND, x: i32, y: i32) -> (i32, i32) {
+    let dpi = unsafe { GetDpiForWindow(window) }.max(96) as i32;
+    (x * 96 / dpi, y * 96 / dpi)
+}
+
+fn point(lparam: LPARAM) -> (i32, i32) {
+    (lparam as i16 as i32, (lparam >> 16) as i16 as i32)
+}
+
+fn target_at(window: HWND, lparam: LPARAM) -> Option<Target> {
+    let (x, y) = point(lparam);
+    let (x, y) = logical(window, x, y);
+    let menu = VIEW.with_borrow(|view| view.menu);
+    titlebar::hit(x, y).or_else(|| controls::hit(x, y, menu))
+}
+
+fn redraw(window: HWND) {
+    unsafe {
+        InvalidateRect(window, null(), 0);
+    }
+}
+
+fn set_hover(window: HWND, hover: Option<Target>) {
+    let changed = VIEW.with_borrow_mut(|view| std::mem::replace(&mut view.hover, hover) != hover);
+    if changed {
+        redraw(window);
+    }
+}
+
+fn toggle(window: HWND, index: usize) {
+    VIEW.with_borrow_mut(|view| view.app.toggle(index));
+    redraw(window);
+}
+
+fn click(window: HWND, target: Option<Target>) {
+    let open = VIEW.with_borrow_mut(|view| std::mem::take(&mut view.menu));
+    match target {
+        Some(Target::Close) => unsafe {
+            DestroyWindow(window);
+        },
+        Some(Target::Minimize) => {
+            set_hover(window, None);
+            unsafe {
+                ShowWindow(window, SW_MINIMIZE);
+            }
+        }
+        Some(Target::Speed) => VIEW.with_borrow_mut(|view| view.menu = !open),
+        Some(Target::Choice(index)) => VIEW.with_borrow_mut(|view| view.app.choose(index)),
+        Some(Target::Win) if !open => VIEW.with_borrow_mut(|view| view.app.win()),
+        Some(Target::Row(index)) if !open => toggle(window, index),
+        _ => {}
+    }
+    redraw(window);
+}
+
+unsafe fn paint(window: HWND) {
+    unsafe {
+        let mut info: PAINTSTRUCT = std::mem::zeroed();
+        let screen = BeginPaint(window, &mut info);
+        let mut client: RECT = std::mem::zeroed();
+        GetClientRect(window, &mut client);
+        let buffer = CreateCompatibleDC(screen);
+        let bitmap = CreateCompatibleBitmap(screen, client.right, client.bottom);
+        let previous = SelectObject(buffer, bitmap);
+
+        let canvas = Canvas { hdc: buffer, dpi: GetDpiForWindow(window) };
+        let theme = theme::current();
+        canvas.fill(canvas::Area::new(0, 0, WIDTH, HEIGHT), theme.background);
+        VIEW.with_borrow(|view| {
+            titlebar::draw(&canvas, theme, view.hover);
+            controls::draw(&canvas, theme, &view.app, view.hover, view.menu);
+        });
+
+        BitBlt(screen, 0, 0, client.right, client.bottom, buffer, 0, 0, SRCCOPY);
+        SelectObject(buffer, previous);
+        DeleteObject(bitmap);
+        DeleteDC(buffer);
+        EndPaint(window, &info);
+    }
+}
+
+unsafe extern "system" fn procedure(
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    unsafe {
+        match message {
+            WM_PAINT => paint(window),
+            WM_ERASEBKGND => return 1,
+            WM_NCHITTEST => {
+                let (x, y) = point(lparam);
+                let mut origin = POINT { x, y };
+                ScreenToClient(window, &mut origin);
+                let (x, y) = logical(window, origin.x, origin.y);
+                let drag = y < titlebar::HEIGHT && titlebar::hit(x, y).is_none();
+                return if drag { HTCAPTION } else { HTCLIENT } as LRESULT;
+            }
+            WM_MOUSEMOVE => {
+                let mut track = TRACKMOUSEEVENT {
+                    cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                    dwFlags: TME_LEAVE,
+                    hwndTrack: window,
+                    dwHoverTime: 0,
+                };
+                TrackMouseEvent(&mut track);
+                set_hover(window, target_at(window, lparam));
+            }
+            WM_MOUSELEAVE => set_hover(window, None),
+            WM_LBUTTONUP => click(window, target_at(window, lparam)),
+            WM_HOTKEY => toggle(window, wparam),
+            WM_SETTINGCHANGE => redraw(window),
+            WM_TIMER => {
+                if VIEW.with_borrow_mut(|view| view.app.refresh()) {
+                    redraw(window);
+                }
+            }
+            WM_DPICHANGED => {
+                let area = *(lparam as *const RECT);
+                SetWindowPos(
+                    window,
+                    null_mut(),
+                    area.left,
+                    area.top,
+                    area.right - area.left,
+                    area.bottom - area.top,
+                    SWP_NOZORDER,
+                );
+            }
+            WM_DESTROY => {
+                VIEW.with_borrow_mut(|view| view.app.shutdown());
+                PostQuitMessage(0);
+            }
+            _ => return DefWindowProcW(window, message, wparam, lparam),
+        }
+        0
+    }
+}
