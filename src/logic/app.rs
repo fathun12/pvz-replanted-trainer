@@ -1,4 +1,6 @@
-use super::cheats::{self, CATALOG, Effect, Hook, Lang, PATCHES, Patch, Text};
+use super::cheats::{
+    self, Amount, CATALOG, Effect, Hook, Lang, PATCHES, Patch, RESOURCES, Resource, Text,
+};
 use super::error::Result;
 use super::game::{MODULE_NAME, PROCESS_NAME, signatures};
 use super::process::Process;
@@ -25,6 +27,8 @@ struct Session {
     pressed: bool,
     spawner: Result<usize>,
     middle: bool,
+    store: Result<Hook>,
+    beat: i32,
 }
 
 impl Session {
@@ -43,6 +47,8 @@ impl Session {
         let scale = setter.and_then(|address| Hook::scale_time(&process, address));
         let factor = cheats::NORMAL;
         let mouse = Hook::capture_mouse(&process, signatures::MOUSE_MOVE);
+        let store =
+            Hook::capture_store(&process, signatures::STORE_TICK, signatures::SET_COINS);
         let patches = Default::default();
         let (held, pressed) = (None, false);
         let middle = false;
@@ -58,6 +64,8 @@ impl Session {
             pressed,
             spawner,
             middle,
+            store,
+            beat: 0,
         })
     }
 
@@ -108,7 +116,14 @@ impl Session {
         }
     }
 
-    fn apply(&mut self, enabled: &[bool], factor: f32, damage: f32, lang: Lang) -> String {
+    fn apply(
+        &mut self,
+        enabled: &[bool],
+        factor: f32,
+        damage: f32,
+        amounts: &mut [Amount; 2],
+        lang: Lang,
+    ) -> String {
         let slot = match &self.board {
             Ok(hook) => hook.slot(),
             Err(error) => return format!("{error:?}"),
@@ -120,6 +135,28 @@ impl Session {
             .collect();
         for &effect in &active {
             cheats::apply(&self.process, slot, effect);
+        }
+        let beat = self
+            .store
+            .as_ref()
+            .ok()
+            .and_then(|hook| hook.beats(&self.process).ok())
+            .unwrap_or(self.beat);
+        let shop = self.store.as_ref().ok().filter(|_| beat != self.beat);
+        self.beat = beat;
+        for (amount, resource) in amounts.iter_mut().zip(RESOURCES) {
+            let held = active
+                .iter()
+                .any(|effect| matches!(effect, Effect::Freeze(found) if *found == resource));
+            if let Some(value) = amount.target(resource)
+                && (held || amount.pending)
+                && match resource {
+                    Resource::Sun => cheats::write_sun(&self.process, slot, value),
+                    Resource::Coin => cheats::write_coins(&self.process, slot, shop, value),
+                }
+            {
+                amount.pending = false;
+            }
         }
         let mut failure = None;
         let hit = active.iter().any(|effect| matches!(effect, Effect::Damage)).then_some(damage);
@@ -161,7 +198,9 @@ impl Session {
             self.held = None;
         }
         let held = self.held.and_then(|plant| cheats::held_label(&self.process, plant, lang));
-        failure.or(held).unwrap_or_else(|| cheats::readout(&self.process, slot))
+        failure = failure.or(self.store.as_ref().err().map(|error| format!("Coin: {error:?}")));
+        let store = self.store.as_ref().ok();
+        failure.or(held).unwrap_or_else(|| cheats::readout(&self.process, slot, store))
     }
 
     fn set_speed(&mut self, wanted: f32, lang: Lang) -> Option<String> {
@@ -197,6 +236,7 @@ impl Drop for Session {
         }
         let patches = self.patches.iter().flatten().flatten().flatten();
         let hooks = self.board.iter().chain(self.scale.iter()).chain(self.mouse.iter());
+        let hooks = hooks.chain(self.store.iter());
         for hook in hooks.chain(patches) {
             let _ = hook.set(&self.process, false);
         }
@@ -208,6 +248,7 @@ pub struct App {
     enabled: [bool; CATALOG.len()],
     choice: usize,
     damage: usize,
+    amounts: [Amount; 2],
     session: Option<Session>,
     detail: Option<String>,
     win: WinState,
@@ -226,13 +267,15 @@ impl App {
             None => self.session = Session::attach(),
         }
         let (factor, damage, lang) = (self.factor(), cheats::DAMAGES[self.damage], self.lang);
-        let detail = self
-            .session
-            .as_mut()
-            .map(|session| session.apply(&self.enabled, factor, damage, lang));
+        let waiting = self.amounts.map(|amount| amount.pending);
+        let detail = self.session.as_mut().map(|session| {
+            session.apply(&self.enabled, factor, damage, &mut self.amounts, lang)
+        });
         let win = self.session.as_ref().map(Session::win_state).unwrap_or_default();
-        let changed =
-            connected != self.session.is_some() || detail != self.detail || win != self.win;
+        let changed = connected != self.session.is_some()
+            || detail != self.detail
+            || win != self.win
+            || waiting != self.amounts.map(|amount| amount.pending);
         self.detail = detail;
         self.win = win;
         changed
@@ -286,6 +329,26 @@ impl App {
         if index < cheats::FACTORS.len() {
             self.choice = index;
         }
+    }
+
+    pub fn amount(&self, resource: Resource) -> Amount {
+        self.amounts[resource as usize]
+    }
+
+    pub fn custom(&self) -> [bool; 2] {
+        self.amounts.map(|amount| amount.custom)
+    }
+
+    pub fn choose_mode(&mut self, resource: Resource, custom: bool) {
+        let amount = &mut self.amounts[resource as usize];
+        amount.custom = custom;
+        amount.pending = false;
+    }
+
+    pub fn enter(&mut self, resource: Resource, typed: i32) {
+        let amount = &mut self.amounts[resource as usize];
+        amount.value = Some((typed / resource.scale()).min(resource.limit()));
+        amount.pending = true;
     }
 
     pub fn choose_damage(&mut self, index: usize) {

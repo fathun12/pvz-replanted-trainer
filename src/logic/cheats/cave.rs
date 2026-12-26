@@ -7,6 +7,8 @@ const SLOT: usize = 256;
 const REQUEST: usize = SLOT + 8;
 const WIN: usize = SLOT + 12;
 const SPAWN: usize = SLOT + 16;
+const COIN: usize = SLOT + 8;
+const BEAT: usize = SLOT + 16;
 const STORE_RCX: [u8; 7] = [0x48, 0x89, 0x0D, (SLOT - 7) as u8, 0, 0, 0];
 const MAX_DAMAGE: [u8; 5] = [0xBA, 0x40, 0x42, 0x0F, 0x00];
 
@@ -83,6 +85,27 @@ fn spawn_stub(address: usize, start: usize) -> Vec<u8> {
     .concat()
 }
 
+fn coin_stub(address: usize) -> Vec<u8> {
+    let relative = |field: usize, end: usize| ((field - end) as u32).to_le_bytes();
+    [
+        &STORE_RCX[..],
+        &[0xFF, 0x05],
+        &relative(BEAT, 13),
+        &[0x83, 0x3D],
+        &relative(COIN, 20),
+        &[0x00, 0x74, 0x36, 0xC7, 0x05],
+        &relative(COIN, 32),
+        &[0, 0, 0, 0],
+        &[0x48, 0x83, 0x79, 0x40, 0x00, 0x74, 0x25],
+        &[0x51, 0x52, 0x48, 0x83, 0xEC, 0x28, 0x8B, 0x15],
+        &relative(COIN + 4, 51),
+        &[0x48, 0x8B, 0x49, 0x40, 0x45, 0x33, 0xC0, 0x48, 0xB8],
+        &(address as u64).to_le_bytes(),
+        &[0xFF, 0xD0, 0x48, 0x83, 0xC4, 0x28, 0x5A, 0x59],
+    ]
+    .concat()
+}
+
 fn collect_stub(address: usize) -> Vec<u8> {
     [
         &[0x8B, 0x81, 0xB0, 0, 0, 0, 0xFF, 0xC8, 0x83, 0xF8, 0x05, 0x77, 0x3B][..],
@@ -123,6 +146,23 @@ impl Hook {
         let x = process.read(self.slot).map(i32::from_le_bytes)?;
         let y = process.read(self.slot + 4).map(i32::from_le_bytes)?;
         Ok((x, y))
+    }
+
+    pub fn capture_store(process: &Process, signature: &str, setter: &str) -> Result<Self> {
+        let pattern = Pattern::parse(setter).ok_or(Error::Signature(0))?;
+        let address = process.module.base + scan::unique(&pattern, &process.image())?;
+        let hook = Self::prepare(process, signature, &coin_stub(address), 8)?;
+        hook.set(process, true)?;
+        Ok(hook)
+    }
+
+    pub fn beats(&self, process: &Process) -> Result<i32> {
+        process.read(self.slot + BEAT - SLOT).map(i32::from_le_bytes)
+    }
+
+    pub fn request_coins(&self, process: &Process, value: i32) -> Result<()> {
+        process.write(self.slot + COIN + 4 - SLOT, &value.to_le_bytes())?;
+        process.write(self.slot + COIN - SLOT, &1i32.to_le_bytes())
     }
 
     pub fn set_win(&self, process: &Process, pending: bool) -> Result<()> {

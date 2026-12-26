@@ -58,8 +58,8 @@ const fn feature(
 }
 
 pub const CATALOG: [Feature; 13] = [
-    feature("F1", "Sun tak terbatas", "Infinite sun", Effect::Freeze(Resource::Sun)),
-    feature("F2", "Coin tak terbatas", "Infinite coins", Effect::Freeze(Resource::Coin)),
+    feature("F1", "Sun", "Sun", Effect::Freeze(Resource::Sun)),
+    feature("F2", "Coin", "Coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
     feature("F4", "Damage", "Damage", Effect::Damage),
     feature("F5", "Freeze zombie", "Freeze zombies", Effect::FreezeZombies),

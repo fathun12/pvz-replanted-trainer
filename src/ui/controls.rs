@@ -1,7 +1,9 @@
 use super::canvas::{Area, Canvas, Font, Picture};
 use super::theme::Theme;
 use crate::logic::app::{App, WinState};
-use crate::logic::cheats::{CATALOG, DAMAGES, Effect, FACTORS, INSTANT, Lang, Text, ZOMBIES};
+use crate::logic::cheats::{
+    CATALOG, DAMAGES, Effect, FACTORS, INSTANT, Lang, RESOURCES, Resource, Text, ZOMBIES,
+};
 
 pub const WIDTH: i32 = 420;
 pub const HEIGHT: i32 = TOP + CATALOG.len() as i32 * STEP + 52;
@@ -20,7 +22,16 @@ pub enum Menu {
     Speed,
     Zombie,
     Damage,
+    Amount(Resource),
 }
+
+const PICKERS: [Menu; 5] = [
+    Menu::Speed,
+    Menu::Zombie,
+    Menu::Damage,
+    Menu::Amount(Resource::Sun),
+    Menu::Amount(Resource::Coin),
+];
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Target {
@@ -31,6 +42,7 @@ pub enum Target {
     Choice(usize),
     Win,
     Language,
+    Input(Resource),
 }
 
 impl Menu {
@@ -38,6 +50,7 @@ impl Menu {
         match self {
             Self::Speed => (FACTORS.len(), 1, 60, 60),
             Self::Damage => (DAMAGES.len(), 1, 100, 100),
+            Self::Amount(_) => (2, 1, 100, 100),
             Self::Zombie => (ZOMBIES.len(), 2, 110, 100),
         }
     }
@@ -47,6 +60,11 @@ impl Menu {
             Self::Speed => format!("×{}", FACTORS[index]),
             Self::Damage if DAMAGES[index] == INSTANT => "Instant kill".into(),
             Self::Damage => format!("×{}", DAMAGES[index]),
+            Self::Amount(_) => {
+                [Text("Tak terbatas", "Unlimited"), Text("Isi sendiri", "Custom")][index]
+                    .get(lang)
+                    .into()
+            }
             Self::Zombie => ZOMBIES[index].0.get(lang).into(),
         }
     }
@@ -59,19 +77,19 @@ impl Menu {
                 .unwrap_or_default(),
             Self::Zombie => app.zombie(),
             Self::Damage => app.damage(),
+            Self::Amount(resource) => usize::from(app.amount(resource).custom),
         }
     }
 
     fn anchor(self) -> Area {
         let index = CATALOG
             .iter()
-            .position(|feature| {
-                matches!(
-                    (self, feature.effect),
-                    (Self::Speed, Some(Effect::GameSpeed))
-                        | (Self::Zombie, Some(Effect::SpawnZombie))
-                        | (Self::Damage, Some(Effect::Damage))
-                )
+            .position(|feature| match (self, feature.effect) {
+                (Self::Speed, Some(Effect::GameSpeed))
+                | (Self::Zombie, Some(Effect::SpawnZombie))
+                | (Self::Damage, Some(Effect::Damage)) => true,
+                (Self::Amount(wanted), Some(Effect::Freeze(found))) => wanted == found,
+                _ => false,
             })
             .unwrap_or_default();
         let width = self.layout().2;
@@ -98,23 +116,34 @@ fn win_button() -> Area {
     Area::new(WIDTH - 150, 52, 122, 30)
 }
 
+fn input_box(resource: Resource) -> Area {
+    let anchor = Menu::Amount(resource).anchor();
+    Area::new(anchor.x - 106, anchor.y, 100, anchor.h)
+}
+
 fn row(index: usize) -> Area {
     Area::new(16, TOP + index as i32 * STEP, WIDTH - 32, STEP - 2)
 }
 
-pub fn hit(x: i32, y: i32, menu: Option<Menu>) -> Option<Target> {
+pub fn hit(x: i32, y: i32, menu: Option<Menu>, custom: [bool; 2]) -> Option<Target> {
     menu.and_then(|open| {
         (0..open.layout().0)
             .find(|&index| open.item(index).contains(x, y))
             .map(Target::Choice)
     })
     .or_else(|| {
-        [Menu::Speed, Menu::Zombie, Menu::Damage]
+        PICKERS
             .into_iter()
             .find(|picker| picker.anchor().contains(x, y))
             .map(Target::Picker)
     })
     .or_else(|| win_button().contains(x, y).then_some(Target::Win))
+    .or_else(|| {
+        RESOURCES
+            .into_iter()
+            .find(|&resource| custom[resource as usize] && input_box(resource).contains(x, y))
+            .map(Target::Input)
+    })
     .or_else(|| {
         (0..CATALOG.len())
             .find(|&index| row(index).contains(x, y))
@@ -122,7 +151,14 @@ pub fn hit(x: i32, y: i32, menu: Option<Menu>) -> Option<Target> {
     })
 }
 
-pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, menu: Option<Menu>) {
+pub fn draw(
+    canvas: &Canvas,
+    theme: &Theme,
+    app: &App,
+    hover: Option<Target>,
+    menu: Option<Menu>,
+    input: Option<&(Resource, String)>,
+) {
     let header = Area::new(0, 0, WIDTH, TOP);
     HEADER.with(|picture| canvas.image(header, picture));
     canvas.shade(header, 0x50);
@@ -160,6 +196,27 @@ pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, me
         canvas.round(Area::new(knob, track.y + 3, 14, 14), 7, 0xFFFFFF);
     }
 
+    for resource in RESOURCES {
+        let amount = app.amount(resource);
+        if !amount.custom {
+            continue;
+        }
+        let area = input_box(resource);
+        let typing = input.filter(|(found, _)| *found == resource);
+        let border = Area::new(area.x - 1, area.y - 1, area.w + 2, area.h + 2);
+        canvas.round(border, 9, if typing.is_some() { theme.accent } else { theme.track });
+        canvas.round(area, 8, theme.surface);
+        let (label, color) = match (typing, amount.value) {
+            (Some((_, text)), _) => (format!("{text}|"), theme.text),
+            (None, Some(value)) => {
+                let color = if amount.pending { theme.accent } else { theme.text };
+                ((value * resource.scale()).to_string(), color)
+            }
+            (None, None) => (Text("Angka", "Amount").get(lang).into(), theme.muted),
+        };
+        canvas.text(area, &label, Font::Small, color, true);
+    }
+
     let state = app.win_state();
     let hovered = hover == Some(Target::Win) && state != WinState::Unavailable;
     let fill = match state {
@@ -176,7 +233,7 @@ pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, me
     canvas.round(win_button(), 8, fill);
     canvas.text(win_button(), label.get(lang), Font::Small, color, true);
 
-    for picker in [Menu::Speed, Menu::Zombie, Menu::Damage] {
+    for picker in PICKERS {
         draw_picker(canvas, theme, app, hover, picker);
     }
     if let Some(open) = menu {

@@ -2,7 +2,7 @@ use super::canvas::{self, Canvas};
 use super::controls::{self, HEIGHT, Target, WIDTH};
 use super::{settings, theme, titlebar};
 use crate::logic::app::App;
-use crate::logic::cheats::CATALOG;
+use crate::logic::cheats::{CATALOG, Resource};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -21,6 +21,7 @@ struct View {
     app: App,
     hover: Option<Target>,
     menu: Option<controls::Menu>,
+    input: Option<(Resource, String)>,
 }
 
 thread_local! {
@@ -112,8 +113,8 @@ fn point(lparam: LPARAM) -> (i32, i32) {
 fn target_at(window: HWND, lparam: LPARAM) -> Option<Target> {
     let (x, y) = point(lparam);
     let (x, y) = logical(window, x, y);
-    let menu = VIEW.with_borrow(|view| view.menu);
-    titlebar::hit(x, y).or_else(|| controls::hit(x, y, menu))
+    let (menu, custom) = VIEW.with_borrow(|view| (view.menu, view.app.custom()));
+    titlebar::hit(x, y).or_else(|| controls::hit(x, y, menu, custom))
 }
 
 fn redraw(window: HWND) {
@@ -140,8 +141,35 @@ unsafe extern "system" fn track_drag(_: HWND, _: u32, _: usize, _: u32) {
     VIEW.with_borrow_mut(|view| view.app.mouse_buttons(down, middle));
 }
 
+fn type_key(window: HWND, code: usize) {
+    VIEW.with_borrow_mut(|view| {
+        let View { app, input, .. } = view;
+        let Some((resource, text)) = input else {
+            return;
+        };
+        match u8::try_from(code).unwrap_or_default() {
+            digit @ b'0'..=b'9' if text.len() < 9 => text.push(digit.into()),
+            8 => {
+                text.pop();
+            }
+            13 => {
+                if let std::result::Result::Ok(typed) = text.parse() {
+                    app.enter(*resource, typed);
+                }
+                *input = None;
+            }
+            27 => *input = None,
+            _ => {}
+        }
+    });
+    redraw(window);
+}
+
 fn click(window: HWND, target: Option<Target>) {
-    let open = VIEW.with_borrow_mut(|view| std::mem::take(&mut view.menu));
+    let open = VIEW.with_borrow_mut(|view| {
+        view.input = None;
+        std::mem::take(&mut view.menu)
+    });
     match target {
         Some(Target::Close) => unsafe {
             DestroyWindow(window);
@@ -158,6 +186,7 @@ fn click(window: HWND, target: Option<Target>) {
         Some(Target::Choice(index)) => VIEW.with_borrow_mut(|view| match open {
             Some(controls::Menu::Zombie) => view.app.choose_zombie(index),
             Some(controls::Menu::Damage) => view.app.choose_damage(index),
+            Some(controls::Menu::Amount(resource)) => view.app.choose_mode(resource, index == 1),
             _ => view.app.choose(index),
         }),
         Some(Target::Language) => VIEW.with_borrow_mut(|view| {
@@ -167,6 +196,9 @@ fn click(window: HWND, target: Option<Target>) {
         }),
         Some(Target::Win) if open.is_none() => VIEW.with_borrow_mut(|view| view.app.win()),
         Some(Target::Row(index)) if open.is_none() => toggle(window, index),
+        Some(Target::Input(resource)) if open.is_none() => {
+            VIEW.with_borrow_mut(|view| view.input = Some((resource, String::new())))
+        }
         _ => {}
     }
     redraw(window);
@@ -186,7 +218,8 @@ unsafe fn paint(window: HWND) {
         let theme = theme::current();
         canvas.fill(canvas::Area::new(0, 0, WIDTH, HEIGHT), theme.background);
         VIEW.with_borrow(|view| {
-            controls::draw(&canvas, theme, &view.app, view.hover, view.menu);
+            let input = view.input.as_ref();
+            controls::draw(&canvas, theme, &view.app, view.hover, view.menu, input);
             titlebar::draw(&canvas, theme.accent, view.app.lang(), view.hover);
         });
 
@@ -229,6 +262,11 @@ unsafe extern "system" fn procedure(
             WM_MOUSELEAVE => set_hover(window, None),
             WM_LBUTTONUP => click(window, target_at(window, lparam)),
             WM_HOTKEY => toggle(window, wparam),
+            WM_CHAR => type_key(window, wparam),
+            WM_KILLFOCUS => {
+                VIEW.with_borrow_mut(|view| view.input = None);
+                redraw(window);
+            }
             WM_SETTINGCHANGE => redraw(window),
             WM_TIMER => {
                 if VIEW.with_borrow_mut(|view| view.app.refresh()) {

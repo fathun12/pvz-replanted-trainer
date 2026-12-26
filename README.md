@@ -8,8 +8,8 @@ A small external trainer for the Steam version of **Plants vs. Zombies: Replante
 
 | Control | Feature | Description |
 |---|---|---|
-| F1 | Infinite sun | Holds sun at 9999 |
-| F2 | Infinite coins | Holds the stored coin value at 999999 |
+| F1 | Sun | Unlimited (9990) or a custom amount. Press Enter to set it once, or toggle on to lock it |
+| F2 | Coins | Unlimited (9,999,990) or a custom amount as shown in the shop. Press Enter to set it once, or toggle on to lock it |
 | F3 | No cooldown | Seed packets, Potato Mines, and Chompers are ready almost immediately |
 | F4 | Damage | Multiplies damage to zombies by 1.5, 2, 3, 4, or 5, or kills in a single hit (Instant kill also covers Wall-nut Bowling) |
 | F5 | Freeze zombies | Zombies stop advancing while their walk animation keeps playing |
