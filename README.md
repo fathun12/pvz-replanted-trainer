@@ -15,11 +15,11 @@ A small external trainer for the Steam version of **Plants vs. Zombies: Replante
 | F5 | Freeze zombies | Zombies stop advancing while their walk animation keeps playing |
 | F6 | Invincible plants | Blocks bites, crushing, and catapult projectiles. A Zomboni that runs into a plant is destroyed |
 | F7 | Auto collect | Collects sun and coins automatically |
-| F8 | Remove fog | Keeps fog blown away (experimental, not yet verified) |
+| F8 | Remove fog | Clears the fog on foggy levels |
 | F9 | Free planting | Plants cost no sun |
 | F10 | Plant anywhere | Ignores placement rules inside the lawn grid |
 | F11 | Game speed | Multiplies the in-game speed by 1.5, 2, 3, 4, or 5 |
-| Right-drag | Move plants | Drag a planted plant to an empty tile |
+| Right-drag | Move plants | Drag a plant to another tile, including Lily Pads in the pool. Pumpkins move with the plant inside |
 | Middle click | Spawn zombie | Spawns the selected zombie type on the tile under the cursor |
 | Button | Instant win | Completes the current level |
 
@@ -70,7 +70,8 @@ src/
 ## Limitations
 
 - Signatures and offsets were built against one game build. A game update may break some or all features.
-- Move plants and Spawn zombie support day and night lawns only. Pool and roof levels are not supported.
+- Move plants works on day, night, pool, and fog levels. Roof support is not yet verified.
+- Spawn zombie supports day and night lawns only.
 - Moving plants onto graves has not been tested. Plant anywhere can produce unusual behavior.
 - Spawning a zombie type in a level where it does not normally appear may be unstable.
 - Not yet verified: F3 on other timed plants and sleeping mushrooms, F4 on some zombie types and the final boss, and F6 against Spikerock damage, explosions, and boss attacks.
