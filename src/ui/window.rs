@@ -79,6 +79,10 @@ pub fn run() {
                 SWP_NOZORDER,
             );
             VIEW.with_borrow_mut(|view| view.app.set_lang(settings::load()));
+            let module = windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null());
+            let icon = LoadIconW(module, 1 as *const u16);
+            SendMessageW(window, WM_SETICON, ICON_BIG as usize, icon as isize);
+            SendMessageW(window, WM_SETICON, ICON_SMALL as usize, icon as isize);
             ShowWindow(window, SW_SHOW);
             for (id, key) in (0..CATALOG.len()).zip(VK_F1..) {
                 RegisterHotKey(window, id as i32, MOD_NOREPEAT, key.into());
