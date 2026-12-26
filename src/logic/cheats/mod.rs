@@ -13,7 +13,7 @@ use crate::logic::process::Process;
 pub use catalog::{CATALOG, Effect, Lang, Text};
 pub use cave::Hook;
 pub use freeze::{in_level, is_running, readout};
-pub use patches::PATCHES;
+pub use patches::{DAMAGES, INSTANT, PATCHES, Patch};
 pub use relocate::{held_label, relocate};
 pub use spawner::{ZOMBIES, add_zombie, spawner_address};
 pub use speed::{FACTORS, NORMAL, setter};
@@ -23,7 +23,8 @@ pub fn apply(process: &Process, slot: usize, effect: Effect) {
     match effect {
         Effect::Freeze(resource) => freeze::hold(process, slot, resource),
         Effect::NoCooldown => cooldown::clear(process, slot),
-        Effect::Patch(_) | Effect::GameSpeed | Effect::DragPlant | Effect::SpawnZombie => {}
+        Effect::Patch(_) | Effect::GameSpeed | Effect::DragPlant => {}
+        Effect::SpawnZombie | Effect::Damage => {}
         Effect::FreezeZombies => zombies::stall(process, slot),
         Effect::NoFog => freeze::blow_fog(process, slot),
     }

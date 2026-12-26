@@ -39,6 +39,7 @@ pub enum Effect {
     GameSpeed,
     DragPlant,
     SpawnZombie,
+    Damage,
 }
 
 pub struct Feature {
@@ -60,7 +61,7 @@ pub const CATALOG: [Feature; 13] = [
     feature("F1", "Sun tak terbatas", "Infinite sun", Effect::Freeze(Resource::Sun)),
     feature("F2", "Coin tak terbatas", "Infinite coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
-    feature("F4", "Instant kill", "Instant kill", Effect::Patch(Patch::InstantKill)),
+    feature("F4", "Damage", "Damage", Effect::Damage),
     feature("F5", "Freeze zombie", "Freeze zombies", Effect::FreezeZombies),
     feature("F6", "Tanaman kebal", "Invincible plants", Effect::Patch(Patch::Invincible)),
     feature("F7", "Ambil sun dan coin", "Auto collect", Effect::Patch(Patch::AutoCollect)),

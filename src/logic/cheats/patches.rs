@@ -7,15 +7,20 @@ const RETURN_ZERO: [u8; 3] = [0x31, 0xC0, 0xC3];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Patch {
-    InstantKill,
+    Damage,
+    BowlingKill,
     Invincible,
     AutoCollect,
     FreePlant,
     PlantAnywhere,
 }
 
-pub const PATCHES: [Patch; 5] = [
-    Patch::InstantKill,
+pub const INSTANT: f32 = 1_000_000.0;
+pub const DAMAGES: [f32; 6] = [INSTANT, 1.5, 2.0, 3.0, 4.0, 5.0];
+
+pub const PATCHES: [Patch; 6] = [
+    Patch::Damage,
+    Patch::BowlingKill,
     Patch::Invincible,
     Patch::AutoCollect,
     Patch::FreePlant,
@@ -25,16 +30,16 @@ pub const PATCHES: [Patch; 5] = [
 impl Patch {
     pub fn install(self, process: &Process) -> Result<Vec<Hook>> {
         match self {
-            Self::InstantKill => {
-                let mut hooks = Hook::redirect_calls(
-                    process,
-                    find::BOWLING_HIT,
-                    &find::BOWLING_CALLS,
-                    find::BOWLING_KILL,
-                )?;
-                hooks.push(Hook::override_damage(process, find::ZOMBIE_TAKE_DAMAGE)?);
-                Ok(hooks)
+            Self::Damage => {
+                Hook::scale_damage(process, find::ZOMBIE_TAKE_DAMAGE, INSTANT)
+                    .map(|hook| vec![hook])
             }
+            Self::BowlingKill => Hook::redirect_calls(
+                process,
+                find::BOWLING_HIT,
+                &find::BOWLING_CALLS,
+                find::BOWLING_KILL,
+            ),
             Self::Invincible => {
                 let mut hooks = [
                     (find::EAT_PLANT, 0, &[0x90; 7][..]),

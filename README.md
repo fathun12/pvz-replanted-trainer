@@ -11,7 +11,7 @@ A small external trainer for the Steam version of **Plants vs. Zombies: Replante
 | F1 | Infinite sun | Holds sun at 9999 |
 | F2 | Infinite coins | Holds the stored coin value at 999999 |
 | F3 | No cooldown | Seed packets, Potato Mines, and Chompers are ready almost immediately |
-| F4 | Instant kill | Zombies die from a single hit, including armored zombies and Wall-nut Bowling |
+| F4 | Damage | Multiplies damage to zombies by 1.5, 2, 3, 4, or 5, or kills in a single hit (Instant kill also covers Wall-nut Bowling) |
 | F5 | Freeze zombies | Zombies stop advancing while their walk animation keeps playing |
 | F6 | Invincible plants | Blocks bites, crushing, and catapult projectiles. A Zomboni that runs into a plant is destroyed |
 | F7 | Auto collect | Collects sun and coins automatically |

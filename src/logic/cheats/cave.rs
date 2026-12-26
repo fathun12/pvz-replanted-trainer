@@ -173,8 +173,16 @@ impl Hook {
         process.write(self.slot + REQUEST - SLOT, &value.to_le_bytes())
     }
 
-    pub fn override_damage(process: &Process, signature: &str) -> Result<Self> {
-        Self::prepare(process, signature, &MAX_DAMAGE, JUMP)
+    pub fn scale_damage(process: &Process, signature: &str, limit: f32) -> Result<Self> {
+        const SCALE: [u8; 24] = [
+            0xF3, 0x0F, 0x2A, 0xC2,
+            0xF3, 0x0F, 0x59, 0x05, (SLOT + 4 - 12) as u8, 0, 0, 0,
+            0xF3, 0x0F, 0x5D, 0x05, (SLOT + 8 - 20) as u8, 0, 0, 0,
+            0xF3, 0x0F, 0x2C, 0xD0,
+        ];
+        let hook = Self::prepare(process, signature, &SCALE, JUMP)?;
+        process.write(hook.slot + 8, &limit.to_le_bytes())?;
+        Ok(hook)
     }
 
     pub fn overwrite(process: &Process, signature: &str, at: usize, patch: &[u8]) -> Result<Self> {

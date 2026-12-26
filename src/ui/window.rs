@@ -157,6 +157,7 @@ fn click(window: HWND, target: Option<Target>) {
         }
         Some(Target::Choice(index)) => VIEW.with_borrow_mut(|view| match open {
             Some(controls::Menu::Zombie) => view.app.choose_zombie(index),
+            Some(controls::Menu::Damage) => view.app.choose_damage(index),
             _ => view.app.choose(index),
         }),
         Some(Target::Language) => VIEW.with_borrow_mut(|view| {

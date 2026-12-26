@@ -1,4 +1,4 @@
-use super::cheats::{self, CATALOG, Effect, Hook, Lang, PATCHES, Text};
+use super::cheats::{self, CATALOG, Effect, Hook, Lang, PATCHES, Patch, Text};
 use super::error::Result;
 use super::game::{MODULE_NAME, PROCESS_NAME, signatures};
 use super::process::Process;
@@ -108,7 +108,7 @@ impl Session {
         }
     }
 
-    fn apply(&mut self, enabled: &[bool], factor: f32, lang: Lang) -> String {
+    fn apply(&mut self, enabled: &[bool], factor: f32, damage: f32, lang: Lang) -> String {
         let slot = match &self.board {
             Ok(hook) => hook.slot(),
             Err(error) => return format!("{error:?}"),
@@ -122,12 +122,24 @@ impl Session {
             cheats::apply(&self.process, slot, effect);
         }
         let mut failure = None;
+        let hit = active.iter().any(|effect| matches!(effect, Effect::Damage)).then_some(damage);
         for (state, patch) in self.patches.iter_mut().zip(PATCHES) {
-            let on = active
-                .iter()
-                .any(|effect| matches!(effect, Effect::Patch(found) if *found == patch));
+            let on = match patch {
+                Patch::Damage => hit.is_some(),
+                Patch::BowlingKill => hit == Some(cheats::INSTANT),
+                _ => active
+                    .iter()
+                    .any(|effect| matches!(effect, Effect::Patch(found) if *found == patch)),
+            };
             if on && state.is_none() {
                 *state = Some(patch.install(&self.process));
+            }
+            if patch == Patch::Damage
+                && let (Some(value), Some(Ok(hooks))) = (hit, &*state)
+            {
+                let written =
+                    hooks.iter().try_for_each(|hook| hook.set_factor(&self.process, value));
+                failure = failure.or(written.err().map(|error| format!("{patch:?}: {error:?}")));
             }
             let error = match state {
                 Some(Ok(hooks)) => hooks
@@ -195,6 +207,7 @@ impl Drop for Session {
 pub struct App {
     enabled: [bool; CATALOG.len()],
     choice: usize,
+    damage: usize,
     session: Option<Session>,
     detail: Option<String>,
     win: WinState,
@@ -212,9 +225,11 @@ impl App {
             Some(_) => {}
             None => self.session = Session::attach(),
         }
-        let (factor, lang) = (self.factor(), self.lang);
-        let detail =
-            self.session.as_mut().map(|session| session.apply(&self.enabled, factor, lang));
+        let (factor, damage, lang) = (self.factor(), cheats::DAMAGES[self.damage], self.lang);
+        let detail = self
+            .session
+            .as_mut()
+            .map(|session| session.apply(&self.enabled, factor, damage, lang));
         let win = self.session.as_ref().map(Session::win_state).unwrap_or_default();
         let changed =
             connected != self.session.is_some() || detail != self.detail || win != self.win;
@@ -271,6 +286,16 @@ impl App {
         if index < cheats::FACTORS.len() {
             self.choice = index;
         }
+    }
+
+    pub fn choose_damage(&mut self, index: usize) {
+        if index < cheats::DAMAGES.len() {
+            self.damage = index;
+        }
+    }
+
+    pub fn damage(&self) -> usize {
+        self.damage
     }
 
     pub fn factor(&self) -> f32 {
