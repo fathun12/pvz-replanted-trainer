@@ -47,11 +47,18 @@ pub fn zombie_function(process: &Process, signature: &str) -> Result<usize> {
     Ok(process.module.base + scan::unique(&pattern, &process.image())?)
 }
 
-pub fn targets(process: &Process, slot: usize, skipped: &[i32]) -> Vec<usize> {
+pub type Order = (usize, usize, Option<usize>);
+
+pub fn gone(process: &Process, address: usize) -> bool {
+    flag(process, address)
+}
+
+pub fn targets(process: &Process, slot: usize, function: usize, skipped: &[i32]) -> Vec<Order> {
     living(process, slot)
         .filter(|&zombie| {
             number(process, zombie + at::ZOMBIE_TYPE)
                 .is_some_and(|kind| !skipped.contains(&kind))
         })
+        .map(|zombie| (function, zombie, Some(at::ZOMBIE_DEAD)))
         .collect()
 }

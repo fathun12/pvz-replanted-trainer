@@ -43,11 +43,12 @@ pub enum Effect {
     KillZombies,
     SlowZombies,
     Hypnotize,
+    RefillMowers,
 }
 
 impl Effect {
     pub const fn is_action(self) -> bool {
-        matches!(self, Self::KillZombies | Self::Hypnotize)
+        matches!(self, Self::KillZombies | Self::Hypnotize | Self::RefillMowers)
     }
 }
 
@@ -66,7 +67,7 @@ const fn feature(
     Feature { key, name: Text(id, en), effect: Some(effect) }
 }
 
-pub const CATALOG: [Feature; 17] = [
+pub const CATALOG: [Feature; 18] = [
     feature("F1", "Sun", "Sun", Effect::Freeze(Resource::Sun)),
     feature("F2", "Coin", "Coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
@@ -84,4 +85,5 @@ pub const CATALOG: [Feature; 17] = [
     feature("Ctrl+1", "Bunuh semua", "Kill all", Effect::KillZombies),
     feature("Ctrl+2", "Zombie lambat", "Slow zombies", Effect::SlowZombies),
     feature("Ctrl+3", "Hipnotis semua", "Hypnotize all", Effect::Hypnotize),
+    feature("Ctrl+4", "Isi ulang mower", "Refill mowers", Effect::RefillMowers),
 ];

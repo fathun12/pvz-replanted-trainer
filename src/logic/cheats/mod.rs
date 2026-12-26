@@ -2,6 +2,7 @@ mod catalog;
 mod cave;
 mod cooldown;
 mod freeze;
+mod mowers;
 mod patches;
 mod relocate;
 mod spawner;
@@ -20,7 +21,8 @@ pub use relocate::{held_label, relocate};
 pub use spawner::{ZOMBIES, add_zombie, spawner_address};
 pub use speed::{FACTORS, NORMAL, setter};
 pub use win::fade_out;
-pub use zombies::{BOSS, UNCHARMABLE, targets, zombie_function};
+pub use mowers::refill;
+pub use zombies::{BOSS, Order, UNCHARMABLE, gone, targets, zombie_function};
 
 pub fn apply(process: &Process, slot: usize, effect: Effect) {
     match effect {
@@ -29,6 +31,6 @@ pub fn apply(process: &Process, slot: usize, effect: Effect) {
         Effect::SpawnZombie | Effect::Damage | Effect::Freeze(_) | Effect::FastFire => {}
         Effect::FreezeZombies => zombies::stall(process, slot),
         Effect::SlowZombies => zombies::slow(process, slot),
-        Effect::KillZombies | Effect::Hypnotize => {}
+        Effect::KillZombies | Effect::Hypnotize | Effect::RefillMowers => {}
     }
 }

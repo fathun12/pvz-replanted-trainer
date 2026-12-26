@@ -12,11 +12,11 @@ pub const HEIGHT: i32 = TOP + ROWS * STEP + 52;
 
 const BANNER: i32 = 132;
 const TOP: i32 = BANNER + 46;
-const ROWS: i32 = 6;
+const ROWS: i32 = 7;
 const STEP: i32 = 44;
 const ITEM: i32 = 28;
 
-const PAGES: [&[usize]; 3] = [&[0, 1, 6, 7, 10], &[2, 5, 8, 9, 11, 13], &[3, 4, 12, 14, 15, 16]];
+const PAGES: [&[usize]; 3] = [&[0, 1, 6, 7, 10], &[2, 5, 8, 9, 11, 13], &[3, 4, 12, 14, 15, 16, 17]];
 const NAMES: [Text; 3] =
     [Text("Umum", "General"), Text("Tanaman", "Plants"), Text("Zombie", "Zombies")];
 

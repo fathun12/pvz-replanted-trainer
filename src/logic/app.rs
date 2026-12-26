@@ -29,7 +29,9 @@ struct Session {
     spawner: Result<usize>,
     kill: Result<usize>,
     charm: Result<usize>,
-    orders: Vec<(usize, usize)>,
+    die_mower: Result<usize>,
+    init_mowers: Result<usize>,
+    orders: Vec<cheats::Order>,
     middle: bool,
     store: Result<Hook>,
     beat: i32,
@@ -43,6 +45,8 @@ impl Session {
         let spawner = cheats::spawner_address(&process);
         let kill = cheats::zombie_function(&process, signatures::DIE_WITH_LOOT);
         let charm = cheats::zombie_function(&process, signatures::MIND_CONTROL);
+        let die_mower = cheats::zombie_function(&process, signatures::MOWER_DIE);
+        let init_mowers = cheats::zombie_function(&process, signatures::INIT_MOWERS);
         let board = Hook::capture_rcx(
             &process,
             signatures::BOARD_UPDATE,
@@ -71,6 +75,8 @@ impl Session {
             spawner,
             kill,
             charm,
+            die_mower,
+            init_mowers,
             orders: Vec::new(),
             middle,
             store,
@@ -80,15 +86,23 @@ impl Session {
 
     fn act(&mut self, effect: Effect) {
         let Ok(board) = &self.board else { return };
-        let (function, skipped) = match effect {
-            Effect::KillZombies => (&self.kill, &cheats::BOSS[..]),
-            Effect::Hypnotize => (&self.charm, &cheats::UNCHARMABLE[..]),
-            _ => return,
-        };
-        if let Ok(function) = function {
-            let found = cheats::targets(&self.process, board.slot(), skipped);
-            self.orders = found.into_iter().map(|zombie| (*function, zombie)).collect();
+        if !self.orders.is_empty() {
+            return;
         }
+        let (process, slot) = (&self.process, board.slot());
+        self.orders = match (effect, &self.kill, &self.charm) {
+            (Effect::KillZombies, Ok(kill), _) => {
+                cheats::targets(process, slot, *kill, &cheats::BOSS)
+            }
+            (Effect::Hypnotize, _, Ok(charm)) => {
+                cheats::targets(process, slot, *charm, &cheats::UNCHARMABLE)
+            }
+            (Effect::RefillMowers, ..) => match (&self.die_mower, &self.init_mowers) {
+                (Ok(die), Ok(init)) => cheats::refill(process, slot, *die, *init),
+                _ => Vec::new(),
+            },
+            _ => Vec::new(),
+        };
     }
 
     fn work(&mut self) {
@@ -96,8 +110,9 @@ impl Session {
         if !cheats::in_level(&self.process, board.slot()) {
             self.orders.clear();
         } else if cheats::is_running(&self.process, board.slot())
-            && let Some(&(function, zombie)) = self.orders.last()
-            && board.call(&self.process, function, zombie).unwrap_or(true)
+            && let Some(&(function, target, dead)) = self.orders.last()
+            && (dead.is_some_and(|field| cheats::gone(&self.process, target + field))
+                || board.call(&self.process, function, target).unwrap_or(true))
         {
             self.orders.pop();
         }
@@ -249,6 +264,8 @@ impl Session {
         failure = failure.or(self.mouse.as_ref().err().map(|error| format!("Mouse: {error:?}")));
         failure = failure.or(self.kill.as_ref().err().map(|error| format!("Kill: {error:?}")));
         failure = failure.or(self.charm.as_ref().err().map(|error| format!("Charm: {error:?}")));
+        let mowers = self.die_mower.as_ref().err().or(self.init_mowers.as_ref().err());
+        failure = failure.or(mowers.map(|error| format!("Mower: {error:?}")));
         if !cheats::in_level(&self.process, slot) {
             self.held = None;
         }

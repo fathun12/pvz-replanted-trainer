@@ -90,6 +90,7 @@ pub fn run() {
                     Some(Effect::KillZombies) => (MOD_CONTROL, u16::from(b'1')),
                     Some(Effect::SlowZombies) => (MOD_CONTROL, u16::from(b'2')),
                     Some(Effect::Hypnotize) => (MOD_CONTROL, u16::from(b'3')),
+                    Some(Effect::RefillMowers) => (MOD_CONTROL, u16::from(b'4')),
                     _ => (0, key),
                 };
                 RegisterHotKey(window, id as i32, MOD_NOREPEAT | modifier, key.into());
