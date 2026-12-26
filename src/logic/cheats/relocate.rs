@@ -17,6 +17,7 @@ const PUMPKIN: i32 = 30;
 const FLOWERPOT: i32 = 33;
 const COB_CANNON: i32 = 47;
 const ROW_ORDER: i32 = 10_000;
+const ORDER_STEP: i32 = 5;
 const TANGLE_KELP: i32 = 19;
 const SEA_SHROOM: i32 = 24;
 const CATTAIL: i32 = 43;
@@ -52,6 +53,14 @@ impl Plant {
             LILYPAD | FLOWERPOT => Layer::Base,
             PUMPKIN => Layer::Shell,
             _ => Layer::Main,
+        }
+    }
+
+    const fn lift(self) -> i32 {
+        match self.layer() {
+            Layer::Base => 0,
+            Layer::Main => 1,
+            Layer::Shell => 2,
         }
     }
 
@@ -119,8 +128,9 @@ fn place(process: &Process, lawn: Lawn, plant: Plant, (column, row): (i32, i32))
     let height = lawn.top(column, row) - lawn.top(plant.column, plant.row);
     shift(process, address + at::PLANT_Y, height);
     if let Some(order) = number(process, address + at::PLANT_ORDER) {
-        let moved = order + (row - plant.row) * ROW_ORDER;
-        let _ = process.write(address + at::PLANT_ORDER, &moved.to_le_bytes());
+        let moved = order + (row - plant.row) * ROW_ORDER - (column - plant.column) * WIDTH;
+        let sorted = moved - moved.rem_euclid(ORDER_STEP) + plant.lift();
+        let _ = process.write(address + at::PLANT_ORDER, &sorted.to_le_bytes());
     }
 }
 
@@ -162,6 +172,7 @@ fn fits(plants: &[Plant], moving: &[Plant], lawn: Lawn, (column, row): (i32, i32
                 })
     })
 }
+
 
 pub fn held_label(process: &Process, plant: usize, lang: Lang) -> Option<String> {
     Plant::read(process, plant).map(|Plant { column, row, .. }| match lang {
