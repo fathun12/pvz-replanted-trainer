@@ -107,10 +107,8 @@ impl Lawn {
     }
 }
 
-pub(super) fn cell(x: i32, y: i32) -> Option<(i32, i32)> {
-    let column = (x - LEFT).div_euclid(WIDTH);
-    let row = (y - TOP).div_euclid(HEIGHT);
-    ((0..COLUMNS).contains(&column) && (0..ROWS).contains(&row)).then_some((column, row))
+pub(super) fn cell(process: &Process, slot: usize, x: i32, y: i32) -> Option<(i32, i32)> {
+    Lawn::read(process, pointer(process, slot)?).cell(x, y)
 }
 
 fn shift(process: &Process, address: usize, distance: i32) {

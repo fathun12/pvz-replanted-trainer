@@ -30,6 +30,7 @@ pub const PLANT_WAKE: usize = 0x124;
 pub const PLANT_ASLEEP: usize = 0x136;
 pub const BOARD_ZOMBIES: usize = 0x70;
 pub const ZOMBIE_BUTTERED: usize = 0x108;
+pub const ZOMBIE_TYPE: usize = 0x70;
 pub const ZOMBIE_CHARMED: usize = 0x110;
 pub const ZOMBIE_DEAD: usize = 0x144;
 pub const BOARD_PAUSED: usize = 0x118;

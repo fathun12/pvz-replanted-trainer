@@ -20,6 +20,7 @@ pub use relocate::{held_label, relocate};
 pub use spawner::{ZOMBIES, add_zombie, spawner_address};
 pub use speed::{FACTORS, NORMAL, setter};
 pub use win::fade_out;
+pub use zombies::{BOSS, UNCHARMABLE, targets, zombie_function};
 
 pub fn apply(process: &Process, slot: usize, effect: Effect) {
     match effect {
@@ -27,5 +28,7 @@ pub fn apply(process: &Process, slot: usize, effect: Effect) {
         Effect::Patch(_) | Effect::GameSpeed | Effect::DragPlant => {}
         Effect::SpawnZombie | Effect::Damage | Effect::Freeze(_) | Effect::FastFire => {}
         Effect::FreezeZombies => zombies::stall(process, slot),
+        Effect::SlowZombies => zombies::slow(process, slot),
+        Effect::KillZombies | Effect::Hypnotize => {}
     }
 }

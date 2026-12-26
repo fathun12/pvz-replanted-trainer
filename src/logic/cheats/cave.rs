@@ -11,6 +11,16 @@ const COIN: usize = SLOT + 8;
 const BEAT: usize = SLOT + 16;
 const STORE_RCX: [u8; 7] = [0x48, 0x89, 0x0D, (SLOT - 7) as u8, 0, 0, 0];
 const MAX_DAMAGE: [u8; 5] = [0xBA, 0x40, 0x42, 0x0F, 0x00];
+const CALL: usize = SLOT * 2;
+const CALL_DATA: usize = SLOT + 128;
+const CALL_STUB: [u8; 65] = [
+    0x48, 0x8B, 0x05, 0x79, 0, 0, 0, 0x48, 0x85, 0xC0, 0x74, 0x34,
+    0x80, 0xB9, 0x18, 0x01, 0, 0, 0, 0x75, 0x2B,
+    0x48, 0xC7, 0x05, 0x60, 0, 0, 0, 0, 0, 0, 0,
+    0x80, 0xB8, 0x44, 0x01, 0, 0, 0, 0x75, 0x17,
+    0x51, 0x52, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xC8, 0x31, 0xD2,
+    0xFF, 0x15, 0x4E, 0, 0, 0, 0x48, 0x83, 0xC4, 0x20, 0x5A, 0x59, 0xC3,
+];
 
 pub struct Hook {
     target: usize,
@@ -204,9 +214,21 @@ impl Hook {
         if let Some(address) = spawner {
             prefix.extend(spawn_stub(address, prefix.len()));
         }
+        prefix.extend(branch(0xE8, prefix.len(), CALL)?);
         let hook = Self::prepare(process, signature, &prefix, 6)?;
+        process.write(hook.slot + CALL - SLOT, &CALL_STUB)?;
         hook.set(process, true)?;
         Ok(hook)
+    }
+
+    pub fn call(&self, process: &Process, function: usize, target: usize) -> Result<bool> {
+        let data = self.slot + CALL_DATA;
+        let free = process.read::<8>(data)? == [0; 8];
+        if free {
+            process.write(data + 8, &(function as u64).to_le_bytes())?;
+            process.write(data, &(target as u64).to_le_bytes())?;
+        }
+        Ok(free)
     }
 
     pub fn request_speed(&self, process: &Process, value: f32) -> Result<()> {
@@ -361,7 +383,7 @@ impl Hook {
 
     fn detour(process: &Process, target: usize, original: Vec<u8>, prefix: &[u8]) -> Result<Self> {
         let stolen = original.len();
-        let cave = process.allocate_near(SLOT + 32)?;
+        let cave = process.allocate_near(SLOT * 4)?;
         let back = jump(cave + prefix.len() + stolen, target + stolen)?;
         process.write(cave, &[prefix, original.as_slice(), back.as_slice()].concat())?;
 

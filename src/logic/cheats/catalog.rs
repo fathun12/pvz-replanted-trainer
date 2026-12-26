@@ -40,6 +40,15 @@ pub enum Effect {
     SpawnZombie,
     Damage,
     FastFire,
+    KillZombies,
+    SlowZombies,
+    Hypnotize,
+}
+
+impl Effect {
+    pub const fn is_action(self) -> bool {
+        matches!(self, Self::KillZombies | Self::Hypnotize)
+    }
 }
 
 pub struct Feature {
@@ -57,7 +66,7 @@ const fn feature(
     Feature { key, name: Text(id, en), effect: Some(effect) }
 }
 
-pub const CATALOG: [Feature; 14] = [
+pub const CATALOG: [Feature; 17] = [
     feature("F1", "Sun", "Sun", Effect::Freeze(Resource::Sun)),
     feature("F2", "Coin", "Coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
@@ -72,4 +81,7 @@ pub const CATALOG: [Feature; 14] = [
     feature("Drag", "Geser tanaman", "Move plants", Effect::DragPlant),
     feature("MMB", "Spawn zombie", "Spawn zombie", Effect::SpawnZombie),
     feature("", "Tembakan cepat", "Rapid fire", Effect::FastFire),
+    feature("Ctrl+1", "Bunuh semua", "Kill all", Effect::KillZombies),
+    feature("Ctrl+2", "Zombie lambat", "Slow zombies", Effect::SlowZombies),
+    feature("Ctrl+3", "Hipnotis semua", "Hypnotize all", Effect::Hypnotize),
 ];

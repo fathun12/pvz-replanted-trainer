@@ -27,6 +27,9 @@ struct Session {
     held: Option<usize>,
     pressed: bool,
     spawner: Result<usize>,
+    kill: Result<usize>,
+    charm: Result<usize>,
+    orders: Vec<(usize, usize)>,
     middle: bool,
     store: Result<Hook>,
     beat: i32,
@@ -38,6 +41,8 @@ impl Session {
         let setter = cheats::setter(&process);
         let fade = cheats::fade_out(&process);
         let spawner = cheats::spawner_address(&process);
+        let kill = cheats::zombie_function(&process, signatures::DIE_WITH_LOOT);
+        let charm = cheats::zombie_function(&process, signatures::MIND_CONTROL);
         let board = Hook::capture_rcx(
             &process,
             signatures::BOARD_UPDATE,
@@ -64,10 +69,38 @@ impl Session {
             held,
             pressed,
             spawner,
+            kill,
+            charm,
+            orders: Vec::new(),
             middle,
             store,
             beat: 0,
         })
+    }
+
+    fn act(&mut self, effect: Effect) {
+        let Ok(board) = &self.board else { return };
+        let (function, skipped) = match effect {
+            Effect::KillZombies => (&self.kill, &cheats::BOSS[..]),
+            Effect::Hypnotize => (&self.charm, &cheats::UNCHARMABLE[..]),
+            _ => return,
+        };
+        if let Ok(function) = function {
+            let found = cheats::targets(&self.process, board.slot(), skipped);
+            self.orders = found.into_iter().map(|zombie| (*function, zombie)).collect();
+        }
+    }
+
+    fn work(&mut self) {
+        let Ok(board) = &self.board else { return };
+        if !cheats::in_level(&self.process, board.slot()) {
+            self.orders.clear();
+        } else if cheats::is_running(&self.process, board.slot())
+            && let Some(&(function, zombie)) = self.orders.last()
+            && board.call(&self.process, function, zombie).unwrap_or(true)
+        {
+            self.orders.pop();
+        }
     }
 
     fn drag(&mut self, down: bool) {
@@ -214,6 +247,8 @@ impl Session {
         failure = failure.or(self.fade.as_ref().err().map(|error| format!("Win: {error:?}")));
         failure = failure.or(self.spawner.as_ref().err().map(|error| format!("Spawn: {error:?}")));
         failure = failure.or(self.mouse.as_ref().err().map(|error| format!("Mouse: {error:?}")));
+        failure = failure.or(self.kill.as_ref().err().map(|error| format!("Kill: {error:?}")));
+        failure = failure.or(self.charm.as_ref().err().map(|error| format!("Charm: {error:?}")));
         if !cheats::in_level(&self.process, slot) {
             self.held = None;
         }
@@ -329,6 +364,7 @@ impl App {
         if let Some(session) = &mut self.session {
             session.drag(drag && right);
             session.spawn(spawn && middle, kind);
+            session.work();
         }
     }
 
@@ -343,8 +379,17 @@ impl App {
     }
 
     pub fn toggle(&mut self, index: usize) {
-        if let Some(state) = self.enabled.get_mut(index) {
-            *state = !*state;
+        match CATALOG.get(index).and_then(|feature| feature.effect) {
+            Some(effect) if effect.is_action() => {
+                if let Some(session) = &mut self.session {
+                    session.act(effect);
+                }
+            }
+            _ => {
+                if let Some(state) = self.enabled.get_mut(index) {
+                    *state = !*state;
+                }
+            }
         }
     }
 

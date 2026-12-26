@@ -2,7 +2,7 @@ use super::canvas::{self, Canvas};
 use super::controls::{self, HEIGHT, Target, WIDTH};
 use super::{settings, theme, titlebar};
 use crate::logic::app::App;
-use crate::logic::cheats::{CATALOG, Resource};
+use crate::logic::cheats::{CATALOG, Effect, Resource};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -86,7 +86,13 @@ pub fn run() {
             SendMessageW(window, WM_SETICON, ICON_SMALL as usize, icon as isize);
             ShowWindow(window, SW_SHOW);
             for (id, key) in (0..CATALOG.len()).zip(VK_F1..) {
-                RegisterHotKey(window, id as i32, MOD_NOREPEAT, key.into());
+                let (modifier, key) = match CATALOG[id].effect {
+                    Some(Effect::KillZombies) => (MOD_CONTROL, u16::from(b'1')),
+                    Some(Effect::SlowZombies) => (MOD_CONTROL, u16::from(b'2')),
+                    Some(Effect::Hypnotize) => (MOD_CONTROL, u16::from(b'3')),
+                    _ => (0, key),
+                };
+                RegisterHotKey(window, id as i32, MOD_NOREPEAT | modifier, key.into());
             }
             SetTimer(window, 2, 15, Some(track_drag));
             SetTimer(window, 1, 100, None);

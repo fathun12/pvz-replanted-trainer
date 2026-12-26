@@ -37,7 +37,7 @@ pub fn spawner_address(process: &Process) -> Result<usize> {
 pub fn add_zombie(process: &Process, board: &Hook, mouse: &Hook, kind: i32) {
     if is_running(process, board.slot())
         && let Ok((x, y)) = mouse.point(process)
-        && let Some((column, row)) = cell(x, y)
+        && let Some((column, row)) = cell(process, board.slot(), x, y)
     {
         let _ = board.request_spawn(process, kind, column, row);
     }

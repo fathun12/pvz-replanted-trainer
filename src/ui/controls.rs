@@ -16,7 +16,7 @@ const ROWS: i32 = 6;
 const STEP: i32 = 44;
 const ITEM: i32 = 28;
 
-const PAGES: [&[usize]; 3] = [&[0, 1, 6, 7, 10], &[2, 5, 8, 9, 11, 13], &[3, 4, 12]];
+const PAGES: [&[usize]; 3] = [&[0, 1, 6, 7, 10], &[2, 5, 8, 9, 11, 13], &[3, 4, 12, 14, 15, 16]];
 const NAMES: [Text; 3] =
     [Text("Umum", "General"), Text("Tanaman", "Plants"), Text("Zombie", "Zombies")];
 
@@ -272,10 +272,17 @@ pub fn draw(
         if hover == Some(Target::Row(index)) {
             canvas.round(area, 10, theme.hover);
         }
-        canvas.text(Area::new(28, area.y, 36, area.h), feature.key, Font::Small, theme.muted, false);
+        canvas.text(Area::new(24, area.y, 44, area.h), feature.key, Font::Small, theme.muted, false);
         let name = feature.name.get(lang);
         canvas.text(Area::new(68, area.y, 160, area.h), name, Font::Body, theme.text, false);
 
+        if feature.effect.is_some_and(Effect::is_action) {
+            let button = Area::new(WIDTH - 112, area.y + 8, 80, 26);
+            canvas.round(button, 8, theme.accent);
+            let label = Text("Jalankan", "Run").get(lang);
+            canvas.text(button, label, Font::Small, 0xFFFFFF, true);
+            continue;
+        }
         let on = app.is_enabled(index);
         let track = Area::new(WIDTH - 68, area.y + 11, 36, 20);
         canvas.round(track, 10, if on { theme.accent } else { theme.track });
