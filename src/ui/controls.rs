@@ -1,7 +1,7 @@
 use super::canvas::{Area, Canvas, Font, Picture};
 use super::theme::Theme;
 use crate::logic::app::{App, WinState};
-use crate::logic::cheats::{CATALOG, Effect, FACTORS, ZOMBIES};
+use crate::logic::cheats::{CATALOG, Effect, FACTORS, Lang, Text, ZOMBIES};
 
 pub const WIDTH: i32 = 420;
 pub const HEIGHT: i32 = TOP + CATALOG.len() as i32 * STEP + 52;
@@ -29,6 +29,7 @@ pub enum Target {
     Picker(Menu),
     Choice(usize),
     Win,
+    Language,
 }
 
 impl Menu {
@@ -39,10 +40,10 @@ impl Menu {
         }
     }
 
-    fn label(self, index: usize) -> String {
+    fn label(self, index: usize, lang: Lang) -> String {
         match self {
             Self::Speed => format!("×{}", FACTORS[index]),
-            Self::Zombie => ZOMBIES[index].0.into(),
+            Self::Zombie => ZOMBIES[index].0.get(lang).into(),
         }
     }
 
@@ -122,7 +123,13 @@ pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, me
     canvas.text(Area::new(29, 49, 240, 36), "PvZ Replanted", Font::Title, 0x000000, false);
     canvas.text(Area::new(28, 48, 240, 36), "PvZ Replanted", Font::Title, 0xFFFFFF, false);
 
-    let status = if app.is_connected() { "Terhubung" } else { "Game belum terhubung" };
+    let lang = app.lang();
+    let status = if app.is_connected() {
+        Text("Terhubung", "Connected")
+    } else {
+        Text("Game belum terhubung", "Game not connected")
+    }
+    .get(lang);
     canvas.round(Area::new(28, 92, 160, 26), 8, theme.surface);
     canvas.text(Area::new(28, 92, 160, 26), status, Font::Small, theme.muted, true);
 
@@ -137,7 +144,8 @@ pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, me
             canvas.round(area, 10, theme.hover);
         }
         canvas.text(Area::new(28, area.y, 36, area.h), feature.key, Font::Small, theme.muted, false);
-        canvas.text(Area::new(68, area.y, 160, area.h), feature.name, Font::Body, theme.text, false);
+        let name = feature.name.get(lang);
+        canvas.text(Area::new(68, area.y, 160, area.h), name, Font::Body, theme.text, false);
 
         let on = app.is_enabled(index);
         let track = Area::new(WIDTH - 68, area.y + 11, 36, 20);
@@ -153,13 +161,14 @@ pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, me
         _ if hovered => theme.hover,
         _ => theme.surface,
     };
+    let win = Text("Menang instan", "Instant win");
     let (label, color) = match state {
-        WinState::Unavailable => ("Menang instan", theme.muted),
-        WinState::Ready => ("Menang instan", theme.text),
-        WinState::Waiting => ("Menunggu game...", 0xFFFFFF),
+        WinState::Unavailable => (win, theme.muted),
+        WinState::Ready => (win, theme.text),
+        WinState::Waiting => (Text("Menunggu game...", "Waiting for game..."), 0xFFFFFF),
     };
     canvas.round(win_button(), 8, fill);
-    canvas.text(win_button(), label, Font::Small, color, true);
+    canvas.text(win_button(), label.get(lang), Font::Small, color, true);
 
     for picker in [Menu::Speed, Menu::Zombie] {
         draw_picker(canvas, theme, app, hover, picker);
@@ -173,7 +182,11 @@ pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, me
     canvas.shade(footer, 0x80);
     canvas.text(
         Area::new(0, HEIGHT - 38, WIDTH, 24),
-        "Klik kanan geser tanaman, klik tengah spawn",
+        Text(
+            "Klik kanan geser tanaman, klik tengah spawn",
+            "Right-drag to move plants, middle-click to spawn",
+        )
+        .get(lang),
         Font::Small,
         0xFFFFFF,
         true,
@@ -184,7 +197,7 @@ fn draw_picker(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>,
     let anchor = picker.anchor();
     let fill = if hover == Some(Target::Picker(picker)) { theme.hover } else { theme.surface };
     canvas.round(anchor, 8, fill);
-    let label = picker.label(picker.selected(app));
+    let label = picker.label(picker.selected(app), app.lang());
     let text = Area::new(anchor.x, anchor.y, anchor.w - 20, anchor.h);
     canvas.text(text, &label, Font::Small, theme.text, true);
     let chevron = Area::new(anchor.x + anchor.w - 22, anchor.y, 16, anchor.h);
@@ -202,6 +215,6 @@ fn draw_menu(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, o
             canvas.round(entry, 6, theme.hover);
         }
         let color = if index == open.selected(app) { theme.accent } else { theme.text };
-        canvas.text(entry, &open.label(index), Font::Small, color, true);
+        canvas.text(entry, &open.label(index, app.lang()), Font::Small, color, true);
     }
 }

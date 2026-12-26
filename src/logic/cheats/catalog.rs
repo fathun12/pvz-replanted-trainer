@@ -1,6 +1,34 @@
 use super::freeze::Resource;
 use super::patches::Patch;
 
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Lang {
+    #[default]
+    Id,
+    En,
+}
+
+impl Lang {
+    pub const fn next(self) -> Self {
+        match self {
+            Self::Id => Self::En,
+            Self::En => Self::Id,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Text(pub &'static str, pub &'static str);
+
+impl Text {
+    pub const fn get(self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::Id => self.0,
+            Lang::En => self.1,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub enum Effect {
     Freeze(Resource),
@@ -15,26 +43,31 @@ pub enum Effect {
 
 pub struct Feature {
     pub key: &'static str,
-    pub name: &'static str,
+    pub name: Text,
     pub effect: Option<Effect>,
 }
 
-const fn feature(key: &'static str, name: &'static str, effect: Option<Effect>) -> Feature {
-    Feature { key, name, effect }
+const fn feature(
+    key: &'static str,
+    id: &'static str,
+    en: &'static str,
+    effect: Effect,
+) -> Feature {
+    Feature { key, name: Text(id, en), effect: Some(effect) }
 }
 
 pub const CATALOG: [Feature; 13] = [
-    feature("F1", "Sun tak terbatas", Some(Effect::Freeze(Resource::Sun))),
-    feature("F2", "Coin tak terbatas", Some(Effect::Freeze(Resource::Coin))),
-    feature("F3", "Tanpa cooldown", Some(Effect::NoCooldown)),
-    feature("F4", "Instant kill", Some(Effect::Patch(Patch::InstantKill))),
-    feature("F5", "Freeze zombie", Some(Effect::FreezeZombies)),
-    feature("F6", "Tanaman kebal", Some(Effect::Patch(Patch::Invincible))),
-    feature("F7", "Ambil sun dan coin", Some(Effect::Patch(Patch::AutoCollect))),
-    feature("F8", "Hilangkan kabut", Some(Effect::NoFog)),
-    feature("F9", "Tanam gratis", Some(Effect::Patch(Patch::FreePlant))),
-    feature("F10", "Tanam di mana saja", Some(Effect::Patch(Patch::PlantAnywhere))),
-    feature("F11", "Kecepatan", Some(Effect::GameSpeed)),
-    feature("Drag", "Geser tanaman", Some(Effect::DragPlant)),
-    feature("MMB", "Spawn zombie", Some(Effect::SpawnZombie)),
+    feature("F1", "Sun tak terbatas", "Infinite sun", Effect::Freeze(Resource::Sun)),
+    feature("F2", "Coin tak terbatas", "Infinite coins", Effect::Freeze(Resource::Coin)),
+    feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
+    feature("F4", "Instant kill", "Instant kill", Effect::Patch(Patch::InstantKill)),
+    feature("F5", "Freeze zombie", "Freeze zombies", Effect::FreezeZombies),
+    feature("F6", "Tanaman kebal", "Invincible plants", Effect::Patch(Patch::Invincible)),
+    feature("F7", "Ambil sun dan coin", "Auto collect", Effect::Patch(Patch::AutoCollect)),
+    feature("F8", "Hilangkan kabut", "Remove fog", Effect::NoFog),
+    feature("F9", "Tanam gratis", "Free planting", Effect::Patch(Patch::FreePlant)),
+    feature("F10", "Tanam di mana saja", "Plant anywhere", Effect::Patch(Patch::PlantAnywhere)),
+    feature("F11", "Kecepatan", "Game speed", Effect::GameSpeed),
+    feature("Drag", "Geser tanaman", "Move plants", Effect::DragPlant),
+    feature("MMB", "Spawn zombie", "Spawn zombie", Effect::SpawnZombie),
 ];

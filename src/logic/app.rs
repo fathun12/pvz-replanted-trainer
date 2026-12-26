@@ -1,4 +1,4 @@
-use super::cheats::{self, CATALOG, Effect, Hook, PATCHES};
+use super::cheats::{self, CATALOG, Effect, Hook, Lang, PATCHES, Text};
 use super::error::Result;
 use super::game::{MODULE_NAME, PROCESS_NAME, signatures};
 use super::process::Process;
@@ -108,7 +108,7 @@ impl Session {
         }
     }
 
-    fn apply(&mut self, enabled: &[bool], factor: f32) -> String {
+    fn apply(&mut self, enabled: &[bool], factor: f32, lang: Lang) -> String {
         let slot = match &self.board {
             Ok(hook) => hook.slot(),
             Err(error) => return format!("{error:?}"),
@@ -141,18 +141,18 @@ impl Session {
             failure = failure.or(error);
         }
         let fast = active.iter().any(|effect| matches!(effect, Effect::GameSpeed));
-        failure = failure.or(self.set_speed(if fast { factor } else { cheats::NORMAL }));
+        failure = failure.or(self.set_speed(if fast { factor } else { cheats::NORMAL }, lang));
         failure = failure.or(self.fade.as_ref().err().map(|error| format!("Win: {error:?}")));
         failure = failure.or(self.spawner.as_ref().err().map(|error| format!("Spawn: {error:?}")));
         failure = failure.or(self.mouse.as_ref().err().map(|error| format!("Mouse: {error:?}")));
         if !cheats::in_level(&self.process, slot) {
             self.held = None;
         }
-        let held = self.held.and_then(|plant| cheats::held_label(&self.process, plant));
+        let held = self.held.and_then(|plant| cheats::held_label(&self.process, plant, lang));
         failure.or(held).unwrap_or_else(|| cheats::readout(&self.process, slot))
     }
 
-    fn set_speed(&mut self, wanted: f32) -> Option<String> {
+    fn set_speed(&mut self, wanted: f32, lang: Lang) -> Option<String> {
         let scale = match &self.scale {
             Ok(hook) => hook,
             Err(error) => {
@@ -170,7 +170,7 @@ impl Session {
         if base > 0.0 {
             board.request_speed(&self.process, base).ok()?;
         } else if wanted != cheats::NORMAL {
-            return Some("Atur ulang speed game".into());
+            return Some(Text("Atur ulang speed game", "Reset in-game speed").get(lang).into());
         }
         self.factor = wanted;
         None
@@ -180,7 +180,7 @@ impl Session {
 impl Drop for Session {
     fn drop(&mut self) {
         if self.factor != cheats::NORMAL {
-            self.set_speed(cheats::NORMAL);
+            self.set_speed(cheats::NORMAL, Lang::default());
             thread::sleep(Duration::from_millis(100));
         }
         let patches = self.patches.iter().flatten().flatten().flatten();
@@ -199,18 +199,22 @@ pub struct App {
     detail: Option<String>,
     win: WinState,
     zombie: usize,
+    lang: Lang,
 }
 
 impl App {
     pub fn refresh(&mut self) -> bool {
         let connected = self.session.is_some();
         match &self.session {
-            Some(session) if !session.process.is_alive() => *self = Self::default(),
+            Some(session) if !session.process.is_alive() => {
+                *self = Self { lang: self.lang, ..Self::default() }
+            }
             Some(_) => {}
             None => self.session = Session::attach(),
         }
-        let factor = self.factor();
-        let detail = self.session.as_mut().map(|session| session.apply(&self.enabled, factor));
+        let (factor, lang) = (self.factor(), self.lang);
+        let detail =
+            self.session.as_mut().map(|session| session.apply(&self.enabled, factor, lang));
         let win = self.session.as_ref().map(Session::win_state).unwrap_or_default();
         let changed =
             connected != self.session.is_some() || detail != self.detail || win != self.win;
@@ -279,6 +283,14 @@ impl App {
 
     pub fn is_connected(&self) -> bool {
         self.session.is_some()
+    }
+
+    pub fn lang(&self) -> Lang {
+        self.lang
+    }
+
+    pub fn set_lang(&mut self, lang: Lang) {
+        self.lang = lang;
     }
 
     pub fn detail(&self) -> Option<&str> {

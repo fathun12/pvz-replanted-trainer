@@ -51,7 +51,7 @@ The executable, `pvz-replanted-trainer.exe`, is written to the `release` folder 
 2. Run `pvz-replanted-trainer.exe`. The status shows `Terhubung` (connected) once the trainer is attached.
 3. Enter a level and enable the features you want.
 
-The in-app text is in Indonesian.
+The interface is available in Indonesian and English. Use the ID / EN button in the header to switch. The choice is remembered.
 
 ## Project Structure
 

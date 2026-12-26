@@ -10,7 +10,7 @@ mod win;
 mod zombies;
 
 use crate::logic::process::Process;
-pub use catalog::{CATALOG, Effect};
+pub use catalog::{CATALOG, Effect, Lang, Text};
 pub use cave::Hook;
 pub use freeze::{in_level, is_running, readout};
 pub use patches::PATCHES;

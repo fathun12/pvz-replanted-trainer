@@ -1,6 +1,6 @@
 use super::canvas::{self, Canvas};
 use super::controls::{self, HEIGHT, Target, WIDTH};
-use super::{theme, titlebar};
+use super::{settings, theme, titlebar};
 use crate::logic::app::App;
 use crate::logic::cheats::CATALOG;
 use std::cell::RefCell;
@@ -78,6 +78,7 @@ pub fn run() {
                 height,
                 SWP_NOZORDER,
             );
+            VIEW.with_borrow_mut(|view| view.app.set_lang(settings::load()));
             ShowWindow(window, SW_SHOW);
             for (id, key) in (0..CATALOG.len()).zip(VK_F1..) {
                 RegisterHotKey(window, id as i32, MOD_NOREPEAT, key.into());
@@ -154,6 +155,11 @@ fn click(window: HWND, target: Option<Target>) {
             Some(controls::Menu::Zombie) => view.app.choose_zombie(index),
             _ => view.app.choose(index),
         }),
+        Some(Target::Language) => VIEW.with_borrow_mut(|view| {
+            let lang = view.app.lang().next();
+            view.app.set_lang(lang);
+            settings::save(lang);
+        }),
         Some(Target::Win) if open.is_none() => VIEW.with_borrow_mut(|view| view.app.win()),
         Some(Target::Row(index)) if open.is_none() => toggle(window, index),
         _ => {}
@@ -176,7 +182,7 @@ unsafe fn paint(window: HWND) {
         canvas.fill(canvas::Area::new(0, 0, WIDTH, HEIGHT), theme.background);
         VIEW.with_borrow(|view| {
             controls::draw(&canvas, theme, &view.app, view.hover, view.menu);
-            titlebar::draw(&canvas, view.hover);
+            titlebar::draw(&canvas, theme.accent, view.app.lang(), view.hover);
         });
 
         BitBlt(screen, 0, 0, client.right, client.bottom, buffer, 0, 0, SRCCOPY);

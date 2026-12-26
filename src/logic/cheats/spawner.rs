@@ -1,4 +1,5 @@
 use super::Hook;
+use super::catalog::Text;
 use super::freeze::is_running;
 use super::relocate::cell;
 use crate::logic::error::{Error, Result};
@@ -6,26 +7,26 @@ use crate::logic::game::signatures as find;
 use crate::logic::process::Process;
 use crate::logic::scan::{self, Pattern};
 
-pub const ZOMBIES: [(&str, i32); 19] = [
-    ("Biasa", 0),
-    ("Bendera", 1),
-    ("Cone", 2),
-    ("Galah", 3),
-    ("Bucket", 4),
-    ("Koran", 5),
-    ("Pintu", 6),
-    ("Football", 7),
-    ("Dancer", 8),
-    ("Zomboni", 12),
-    ("Jack", 15),
-    ("Balon", 16),
-    ("Penggali", 17),
-    ("Pogo", 18),
-    ("Tangga", 21),
-    ("Katapel", 22),
-    ("Gargantuar", 23),
-    ("Imp", 24),
-    ("Giga Garg", 32),
+pub const ZOMBIES: [(Text, i32); 19] = [
+    (Text("Biasa", "Normal"), 0),
+    (Text("Bendera", "Flag"), 1),
+    (Text("Cone", "Conehead"), 2),
+    (Text("Galah", "Pole Vaulter"), 3),
+    (Text("Bucket", "Buckethead"), 4),
+    (Text("Koran", "Newspaper"), 5),
+    (Text("Pintu", "Screen Door"), 6),
+    (Text("Football", "Football"), 7),
+    (Text("Dancer", "Dancing"), 8),
+    (Text("Zomboni", "Zomboni"), 12),
+    (Text("Jack", "Jack-in-Box"), 15),
+    (Text("Balon", "Balloon"), 16),
+    (Text("Penggali", "Digger"), 17),
+    (Text("Pogo", "Pogo"), 18),
+    (Text("Tangga", "Ladder"), 21),
+    (Text("Katapel", "Catapult"), 22),
+    (Text("Gargantuar", "Gargantuar"), 23),
+    (Text("Imp", "Imp"), 24),
+    (Text("Giga Garg", "Giga Garg"), 32),
 ];
 
 pub fn spawner_address(process: &Process) -> Result<usize> {

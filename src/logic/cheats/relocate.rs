@@ -1,4 +1,5 @@
 use super::Hook;
+use super::catalog::Lang;
 use super::cooldown::{flag, objects};
 use super::freeze::{is_running, number, pointer};
 use crate::logic::game::offsets as at;
@@ -38,9 +39,11 @@ fn place(process: &Process, plant: usize, (column, row): (i32, i32)) {
     shift(process, plant + at::PLANT_Y, (row - old_row) * HEIGHT);
 }
 
-pub fn held_label(process: &Process, plant: usize) -> Option<String> {
-    position(process, plant)
-        .map(|(column, row)| format!("Diangkat: kolom {}, baris {}", column + 1, row + 1))
+pub fn held_label(process: &Process, plant: usize, lang: Lang) -> Option<String> {
+    position(process, plant).map(|(column, row)| match lang {
+        Lang::Id => format!("Diangkat: kolom {}, baris {}", column + 1, row + 1),
+        Lang::En => format!("Held: column {}, row {}", column + 1, row + 1),
+    })
 }
 
 pub fn relocate(
