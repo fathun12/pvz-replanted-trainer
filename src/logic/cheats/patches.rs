@@ -35,14 +35,26 @@ impl Patch {
                 hooks.push(Hook::override_damage(process, find::ZOMBIE_TAKE_DAMAGE)?);
                 Ok(hooks)
             }
-            Self::Invincible => [
-                (find::EAT_PLANT, 0, &[0x90; 7][..]),
-                (find::EAT_NUT, 6, &[0x90; 7][..]),
-                (find::PLANT_SQUISH, 0, &[0xC3][..]),
-            ]
-            .into_iter()
-            .map(|(signature, at, patch)| Hook::overwrite(process, signature, at, patch))
-            .collect(),
+            Self::Invincible => {
+                let mut hooks = [
+                    (find::EAT_PLANT, 0, &[0x90; 7][..]),
+                    (find::EAT_NUT, 6, &[0x90; 7][..]),
+                    (find::PLANT_SQUISH, 0, &[0xC3][..]),
+                    (find::LOB_HIT, 20, &[0x90; 6][..]),
+                    (find::SHOT_HIT, 20, &[0x90; 6][..]),
+                ]
+                .into_iter()
+                .map(|(signature, at, patch)| Hook::overwrite(process, signature, at, patch))
+                .collect::<Result<Vec<_>>>()?;
+                hooks.push(Hook::crush_vehicle(
+                    process,
+                    find::VEHICLE_SQUISH,
+                    27,
+                    find::BOWLING_HIT,
+                    find::BOWLING_KILL,
+                )?);
+                Ok(hooks)
+            }
             Self::AutoCollect => {
                 Hook::auto_collect(process, find::COIN_UPDATE, find::COIN_COLLECT)
                     .map(|hook| vec![hook])

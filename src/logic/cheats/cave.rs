@@ -189,6 +189,36 @@ impl Hook {
         })
     }
 
+    pub fn crush_vehicle(
+        process: &Process,
+        site: &str,
+        at: usize,
+        damage: &str,
+        reference: usize,
+    ) -> Result<Self> {
+        let image = process.image();
+        let find = |signature: &str| -> Result<usize> {
+            let pattern = Pattern::parse(signature).ok_or(Error::Signature(0))?;
+            Ok(scan::unique(&pattern, &image)?)
+        };
+        let base = process.module.base;
+        let start = find(site)? + at;
+        let destination = base
+            + scan::rip_relative(&image, find(damage)? + reference, 1, JUMP)
+                .ok_or(Error::Range)?;
+        let cave = process.allocate_near(16)?;
+        let mut code = MAX_DAMAGE.to_vec();
+        code.extend([0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9]);
+        code.extend(jump(cave + code.len(), destination)?);
+        process.write(cave, &code)?;
+        Ok(Self {
+            target: base + start,
+            original: image[start..start + JUMP].to_vec(),
+            patch: branch(0xE8, base + start, cave)?.to_vec(),
+            slot: 0,
+        })
+    }
+
     pub fn redirect_calls(
         process: &Process,
         signature: &str,

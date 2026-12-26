@@ -8,6 +8,12 @@ pub const PLANT_SQUISH: &str = "40 53 48 83 EC 20 80 3D ?? ?? ?? ?? 00 48 8B D9 
     48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 01 83 7B 70 11 75 1B \
     83 BB 88 00 00 00 05 74 69";
 pub const BOWLING_KILL: usize = 56;
+pub const LOB_HIT: &str = "0F 84 53 01 00 00 8B 87 8C 00 00 00 2B 41 38 B9 19 00 00 00 \
+    89 87 8C 00 00 00";
+pub const SHOT_HIT: &str = "0F 84 12 02 00 00 8B 87 8C 00 00 00 2B 41 38 B9 19 00 00 00 \
+    89 87 8C 00 00 00";
+pub const VEHICLE_SQUISH: &str = "E9 31 FF FF FF 44 8B 47 34 44 8B CD 8B 57 74 48 8B CB \
+    48 C7 44 24 20 00 00 00 00 E8 ?? ?? ?? ??";
 pub const ZOMBIE_AT_CELL: &str = "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 41 56 \
     48 83 EC 40 80 3D ?? ?? ?? ?? 00 41 8B F1 41 8B E8 44 8B F2 48 8B D9 75 13 \
     48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 01 48 8B 4B 70 \
