@@ -72,26 +72,6 @@ fn tend_plants(process: &Process, board: usize) {
     }
 }
 
-pub fn nudge(process: &Process, slot: usize) {
-    if is_live(process, slot) != Some(true) {
-        return;
-    }
-    let Some(board) = pointer(process, slot) else {
-        return;
-    };
-    for plant in objects(process, board, at::BOARD_PLANTS) {
-        let column = number(process, plant + 0x74);
-        let x = process.read(plant + 0x20).map(f32::from_le_bytes);
-        if !flag(process, plant + at::PLANT_DEAD)
-            && let (Some(column), Ok(x)) = (column, x)
-            && column < 8
-        {
-            let _ = process.write(plant + 0x74, &(column + 1).to_le_bytes());
-            let _ = process.write(plant + 0x20, &(x + 80.0).to_le_bytes());
-        }
-    }
-}
-
 pub fn clear(process: &Process, slot: usize) {
     if is_live(process, slot) != Some(true) {
         return;
