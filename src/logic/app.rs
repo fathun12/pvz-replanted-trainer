@@ -20,6 +20,9 @@ struct Session {
     scale: Result<Hook>,
     factor: f32,
     fade: Result<usize>,
+    mouse: Result<Hook>,
+    held: Option<usize>,
+    pressed: bool,
 }
 
 impl Session {
@@ -35,7 +38,30 @@ impl Session {
         );
         let scale = setter.and_then(|address| Hook::scale_time(&process, address));
         let factor = cheats::NORMAL;
-        Some(Self { process, board, patches: Default::default(), scale, factor, fade })
+        let mouse = Hook::capture_mouse(&process, signatures::MOUSE_MOVE);
+        let patches = Default::default();
+        let (held, pressed) = (None, false);
+        Some(Self { process, board, patches, scale, factor, fade, mouse, held, pressed })
+    }
+
+    fn drag(&mut self, down: bool) {
+        if down == self.pressed {
+            return;
+        }
+        self.pressed = down;
+        if down {
+            self.held = None;
+            self.relocate();
+        } else if self.held.is_some() {
+            self.relocate();
+            self.held = None;
+        }
+    }
+
+    fn relocate(&mut self) {
+        if let (Ok(board), Ok(mouse)) = (&self.board, &self.mouse) {
+            self.held = cheats::relocate(&self.process, board.slot(), mouse, self.held);
+        }
     }
 
     fn win_state(&self) -> WinState {
@@ -90,7 +116,12 @@ impl Session {
         let fast = active.iter().any(|effect| matches!(effect, Effect::GameSpeed));
         failure = failure.or(self.set_speed(if fast { factor } else { cheats::NORMAL }));
         failure = failure.or(self.fade.as_ref().err().map(|error| format!("Win: {error:?}")));
-        failure.unwrap_or_else(|| cheats::readout(&self.process, slot))
+        failure = failure.or(self.mouse.as_ref().err().map(|error| format!("Mouse: {error:?}")));
+        if !cheats::in_level(&self.process, slot) {
+            self.held = None;
+        }
+        let held = self.held.and_then(|plant| cheats::held_label(&self.process, plant));
+        failure.or(held).unwrap_or_else(|| cheats::readout(&self.process, slot))
     }
 
     fn set_speed(&mut self, wanted: f32) -> Option<String> {
@@ -125,7 +156,8 @@ impl Drop for Session {
             thread::sleep(Duration::from_millis(100));
         }
         let patches = self.patches.iter().flatten().flatten().flatten();
-        for hook in self.board.iter().chain(self.scale.iter()).chain(patches) {
+        let hooks = self.board.iter().chain(self.scale.iter()).chain(self.mouse.iter());
+        for hook in hooks.chain(patches) {
             let _ = hook.set(&self.process, false);
         }
     }
@@ -171,6 +203,15 @@ impl App {
 
     pub fn win_state(&self) -> WinState {
         self.win
+    }
+
+    pub fn drag(&mut self, down: bool) {
+        let on = CATALOG.iter().zip(self.enabled).any(|(feature, on)| {
+            on && matches!(feature.effect, Some(Effect::DragPlant))
+        });
+        if let Some(session) = &mut self.session {
+            session.drag(on && down);
+        }
     }
 
     pub fn toggle(&mut self, index: usize) {

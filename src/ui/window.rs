@@ -82,6 +82,7 @@ pub fn run() {
             for (id, key) in (0..CATALOG.len()).zip(VK_F1..) {
                 RegisterHotKey(window, id as i32, MOD_NOREPEAT, key.into());
             }
+            SetTimer(window, 2, 15, Some(track_drag));
             SetTimer(window, 1, 100, None);
 
             let mut message: MSG = std::mem::zeroed();
@@ -126,6 +127,11 @@ fn set_hover(window: HWND, hover: Option<Target>) {
 fn toggle(window: HWND, index: usize) {
     VIEW.with_borrow_mut(|view| view.app.toggle(index));
     redraw(window);
+}
+
+unsafe extern "system" fn track_drag(_: HWND, _: u32, _: usize, _: u32) {
+    let down = unsafe { GetAsyncKeyState(VK_RBUTTON.into()) } < 0;
+    VIEW.with_borrow_mut(|view| view.app.drag(down));
 }
 
 fn click(window: HWND, target: Option<Target>) {

@@ -8,6 +8,8 @@ pub const PLANT_SQUISH: &str = "40 53 48 83 EC 20 80 3D ?? ?? ?? ?? 00 48 8B D9 
     48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 01 83 7B 70 11 75 1B \
     83 BB 88 00 00 00 05 74 69";
 pub const BOWLING_KILL: usize = 56;
+pub const MOUSE_MOVE: &str = "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 30 \
+    80 3D ?? ?? ?? ?? 00 41 8B D9 41 8B F0 8B EA 48 8B F9 75 13";
 pub const TIME_SCALE: &str = "48 83 EC 38 48 8B 05 ?? ?? ?? ?? 0F 29 74 24 20 0F 28 F0 \
     48 85 C0 75 13 48 8D 0D ?? ?? ?? ??";
 pub const TIME_SCALE_NAME: &[u8] = b"UnityEngine.Time::set_timeScale";

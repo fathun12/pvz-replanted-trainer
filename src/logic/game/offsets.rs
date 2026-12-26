@@ -31,3 +31,7 @@ pub const ZOMBIE_CHARMED: usize = 0x110;
 pub const ZOMBIE_DEAD: usize = 0x144;
 pub const BOARD_FOG_BLOWN: usize = 0x150;
 pub const BOARD_PAUSED: usize = 0x118;
+pub const PLANT_X: usize = 0x20;
+pub const PLANT_Y: usize = 0x24;
+pub const PLANT_ROW: usize = 0x34;
+pub const PLANT_COL: usize = 0x74;

@@ -88,6 +88,22 @@ impl Hook {
         let address = process.module.base + scan::unique(&pattern, &process.image())?;
         Self::prepare(process, update, &collect_stub(address), 6)
     }
+    pub fn capture_mouse(process: &Process, signature: &str) -> Result<Self> {
+        const STORE_POINT: [u8; 13] = [
+            0x89, 0x15, (SLOT - 6) as u8, 0, 0, 0,
+            0x44, 0x89, 0x05, (SLOT + 4 - 13) as u8, 0, 0, 0,
+        ];
+        let hook = Self::prepare(process, signature, &STORE_POINT, JUMP)?;
+        hook.set(process, true)?;
+        Ok(hook)
+    }
+
+    pub fn point(&self, process: &Process) -> Result<(i32, i32)> {
+        let x = process.read(self.slot).map(i32::from_le_bytes)?;
+        let y = process.read(self.slot + 4).map(i32::from_le_bytes)?;
+        Ok((x, y))
+    }
+
     pub fn set_win(&self, process: &Process, pending: bool) -> Result<()> {
         process.write(self.slot + WIN - SLOT, &i32::from(pending).to_le_bytes())
     }

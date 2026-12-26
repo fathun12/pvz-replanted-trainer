@@ -109,7 +109,7 @@ pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, me
 
     canvas.text(
         Area::new(0, HEIGHT - 44, WIDTH, 24),
-        "Klik baris atau tekan F1 sampai F11",
+        "F1 sampai F11, geser tanaman pakai klik kanan",
         Font::Small,
         theme.muted,
         true,

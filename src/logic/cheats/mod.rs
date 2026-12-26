@@ -3,6 +3,7 @@ mod cave;
 mod cooldown;
 mod freeze;
 mod patches;
+mod relocate;
 mod speed;
 mod win;
 mod zombies;
@@ -12,6 +13,7 @@ pub use catalog::{CATALOG, Effect};
 pub use cave::Hook;
 pub use freeze::{in_level, is_running, readout};
 pub use patches::PATCHES;
+pub use relocate::{held_label, relocate};
 pub use speed::{FACTORS, NORMAL, setter};
 pub use win::fade_out;
 
@@ -19,7 +21,7 @@ pub fn apply(process: &Process, slot: usize, effect: Effect) {
     match effect {
         Effect::Freeze(resource) => freeze::hold(process, slot, resource),
         Effect::NoCooldown => cooldown::clear(process, slot),
-        Effect::Patch(_) | Effect::GameSpeed => {}
+        Effect::Patch(_) | Effect::GameSpeed | Effect::DragPlant => {}
         Effect::FreezeZombies => zombies::stall(process, slot),
         Effect::NoFog => freeze::blow_fog(process, slot),
     }
