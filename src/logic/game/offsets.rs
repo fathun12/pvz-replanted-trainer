@@ -35,3 +35,5 @@ pub const PLANT_X: usize = 0x20;
 pub const PLANT_Y: usize = 0x24;
 pub const PLANT_ROW: usize = 0x34;
 pub const PLANT_COL: usize = 0x74;
+pub const PLANT_ORDER: usize = 0x38;
+pub const BOARD_BACKGROUND: usize = 0x1B4;
