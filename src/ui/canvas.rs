@@ -2,6 +2,7 @@ use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::RECT;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::Graphics::GdiPlus::*;
+use windows_sys::Win32::UI::Shell::SHCreateMemStream;
 
 #[derive(Clone, Copy)]
 pub struct Area {
@@ -27,6 +28,19 @@ pub enum Font {
     Body,
     Small,
     Icon,
+}
+
+pub struct Picture(*mut GpBitmap);
+
+impl Picture {
+    pub fn load(bytes: &[u8]) -> Self {
+        let mut bitmap = null_mut();
+        unsafe {
+            let stream = SHCreateMemStream(bytes.as_ptr(), bytes.len() as u32);
+            GdipCreateBitmapFromStream(stream, &mut bitmap);
+        }
+        Self(bitmap)
+    }
 }
 
 pub struct Canvas {
@@ -58,6 +72,45 @@ impl Canvas {
             let brush = CreateSolidBrush(colorref(color));
             FillRect(self.hdc, &rect, brush);
             DeleteObject(brush);
+        }
+    }
+
+    pub fn image(&self, area: Area, picture: &Picture) {
+        let rect = self.rect(area);
+        unsafe {
+            let mut graphics = null_mut();
+            GdipCreateFromHDC(self.hdc, &mut graphics);
+            GdipSetInterpolationMode(graphics, InterpolationModeHighQualityBicubic);
+            GdipSetPixelOffsetMode(graphics, PixelOffsetModeHalf);
+            GdipDrawImageRectI(
+                graphics,
+                picture.0.cast(),
+                rect.left,
+                rect.top,
+                rect.right - rect.left,
+                rect.bottom - rect.top,
+            );
+            GdipDeleteGraphics(graphics);
+        }
+    }
+
+    pub fn shade(&self, area: Area, alpha: u8) {
+        let rect = self.rect(area);
+        unsafe {
+            let mut graphics = null_mut();
+            let mut brush = null_mut();
+            GdipCreateFromHDC(self.hdc, &mut graphics);
+            GdipCreateSolidFill(u32::from(alpha) << 24, &mut brush);
+            GdipFillRectangleI(
+                graphics,
+                brush.cast(),
+                rect.left,
+                rect.top,
+                rect.right - rect.left,
+                rect.bottom - rect.top,
+            );
+            GdipDeleteBrush(brush.cast());
+            GdipDeleteGraphics(graphics);
         }
     }
 

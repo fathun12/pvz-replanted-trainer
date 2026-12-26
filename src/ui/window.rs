@@ -175,8 +175,8 @@ unsafe fn paint(window: HWND) {
         let theme = theme::current();
         canvas.fill(canvas::Area::new(0, 0, WIDTH, HEIGHT), theme.background);
         VIEW.with_borrow(|view| {
-            titlebar::draw(&canvas, theme, view.hover);
             controls::draw(&canvas, theme, &view.app, view.hover, view.menu);
+            titlebar::draw(&canvas, view.hover);
         });
 
         BitBlt(screen, 0, 0, client.right, client.bottom, buffer, 0, 0, SRCCOPY);

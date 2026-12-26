@@ -1,4 +1,4 @@
-use super::canvas::{Area, Canvas, Font};
+use super::canvas::{Area, Canvas, Font, Picture};
 use super::theme::Theme;
 use crate::logic::app::{App, WinState};
 use crate::logic::cheats::{CATALOG, Effect, FACTORS, ZOMBIES};
@@ -9,6 +9,11 @@ pub const HEIGHT: i32 = TOP + CATALOG.len() as i32 * STEP + 52;
 const TOP: i32 = 132;
 const STEP: i32 = 44;
 const ITEM: i32 = 28;
+
+thread_local! {
+    static HEADER: Picture = Picture::load(include_bytes!("../../assets/header.jpg"));
+    static FOOTER: Picture = Picture::load(include_bytes!("../../assets/footer.jpg"));
+}
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Menu {
@@ -111,14 +116,19 @@ pub fn hit(x: i32, y: i32, menu: Option<Menu>) -> Option<Target> {
 }
 
 pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, menu: Option<Menu>) {
-    canvas.text(Area::new(28, 48, 240, 36), "PvZ Replanted", Font::Title, theme.text, false);
+    let header = Area::new(0, 0, WIDTH, TOP);
+    HEADER.with(|picture| canvas.image(header, picture));
+    canvas.shade(header, 0x50);
+    canvas.text(Area::new(29, 49, 240, 36), "PvZ Replanted", Font::Title, 0x000000, false);
+    canvas.text(Area::new(28, 48, 240, 36), "PvZ Replanted", Font::Title, 0xFFFFFF, false);
 
     let status = if app.is_connected() { "Terhubung" } else { "Game belum terhubung" };
     canvas.round(Area::new(28, 92, 160, 26), 8, theme.surface);
     canvas.text(Area::new(28, 92, 160, 26), status, Font::Small, theme.muted, true);
 
     if let Some(detail) = app.detail() {
-        canvas.text(Area::new(200, 92, 204, 26), detail, Font::Small, theme.muted, false);
+        canvas.round(Area::new(196, 92, 208, 26), 8, theme.surface);
+        canvas.text(Area::new(196, 92, 208, 26), detail, Font::Small, theme.muted, true);
     }
 
     for (index, feature) in CATALOG.iter().enumerate() {
@@ -158,11 +168,14 @@ pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, me
         draw_menu(canvas, theme, app, hover, open);
     }
 
+    let footer = Area::new(0, HEIGHT - 52, WIDTH, 52);
+    FOOTER.with(|picture| canvas.image(footer, picture));
+    canvas.shade(footer, 0x80);
     canvas.text(
-        Area::new(0, HEIGHT - 44, WIDTH, 24),
+        Area::new(0, HEIGHT - 38, WIDTH, 24),
         "Klik kanan geser tanaman, klik tengah spawn",
         Font::Small,
-        theme.muted,
+        0xFFFFFF,
         true,
     );
 }

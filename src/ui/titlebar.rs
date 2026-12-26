@@ -1,6 +1,5 @@
 use super::canvas::{Area, Canvas, Font};
 use super::controls::{Target, WIDTH};
-use super::theme::Theme;
 
 pub const HEIGHT: i32 = 44;
 
@@ -16,17 +15,15 @@ pub fn hit(x: i32, y: i32) -> Option<Target> {
         .map(|(target, ..)| *target)
 }
 
-pub fn draw(canvas: &Canvas, theme: &Theme, hover: Option<Target>) {
+pub fn draw(canvas: &Canvas, hover: Option<Target>) {
     for (target, area, glyph) in BUTTONS {
-        let mut color = theme.text;
         if hover == Some(target) {
             if target == Target::Close {
                 canvas.fill(area, 0xC42B1C);
-                color = 0xFFFFFF;
             } else {
-                canvas.fill(area, theme.hover);
+                canvas.shade(area, 0x80);
             }
         }
-        canvas.text(area, glyph, Font::Icon, color, true);
+        canvas.text(area, glyph, Font::Icon, 0xFFFFFF, true);
     }
 }
