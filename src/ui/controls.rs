@@ -1,16 +1,24 @@
 use super::canvas::{Area, Canvas, Font, Picture};
 use super::theme::Theme;
+use super::titlebar;
 use crate::logic::app::{App, WinState};
 use crate::logic::cheats::{
-    CATALOG, DAMAGES, Effect, FACTORS, INSTANT, Lang, RESOURCES, Resource, Text, ZOMBIES,
+    CATALOG, DAMAGES, Effect, FACTORS, FIRE_RATES, INSTANT, Lang, MODES, MULTIPLIERS, Mode,
+    RESOURCES, Resource, Text, ZOMBIES,
 };
 
 pub const WIDTH: i32 = 420;
-pub const HEIGHT: i32 = TOP + CATALOG.len() as i32 * STEP + 52;
+pub const HEIGHT: i32 = TOP + ROWS * STEP + 52;
 
-const TOP: i32 = 132;
+const BANNER: i32 = 132;
+const TOP: i32 = BANNER + 46;
+const ROWS: i32 = 6;
 const STEP: i32 = 44;
 const ITEM: i32 = 28;
+
+const PAGES: [&[usize]; 3] = [&[0, 1, 6, 7, 10], &[2, 5, 8, 9, 11, 13], &[3, 4, 12]];
+const NAMES: [Text; 3] =
+    [Text("Umum", "General"), Text("Tanaman", "Plants"), Text("Zombie", "Zombies")];
 
 thread_local! {
     static HEADER: Picture = Picture::load(include_bytes!("../../assets/header.jpg"));
@@ -23,9 +31,13 @@ pub enum Menu {
     Zombie,
     Damage,
     Amount(Resource),
+    Multiplier,
+    FireRate,
 }
 
-const PICKERS: [Menu; 5] = [
+const PICKERS: [Menu; 7] = [
+    Menu::FireRate,
+    Menu::Multiplier,
     Menu::Speed,
     Menu::Zombie,
     Menu::Damage,
@@ -43,6 +55,7 @@ pub enum Target {
     Win,
     Language,
     Input(Resource),
+    Tab(usize),
 }
 
 impl Menu {
@@ -50,8 +63,10 @@ impl Menu {
         match self {
             Self::Speed => (FACTORS.len(), 1, 60, 60),
             Self::Damage => (DAMAGES.len(), 1, 100, 100),
-            Self::Amount(_) => (2, 1, 100, 100),
-            Self::Zombie => (ZOMBIES.len(), 2, 110, 100),
+            Self::Amount(resource) => (resource.modes(), 1, 100, 100),
+            Self::Multiplier => (MULTIPLIERS.len(), 1, 60, 60),
+            Self::FireRate => (FIRE_RATES.len(), 1, 60, 60),
+            Self::Zombie => (ZOMBIES.len(), 3, 110, 100),
         }
     }
 
@@ -60,11 +75,15 @@ impl Menu {
             Self::Speed => format!("×{}", FACTORS[index]),
             Self::Damage if DAMAGES[index] == INSTANT => "Instant kill".into(),
             Self::Damage => format!("×{}", DAMAGES[index]),
-            Self::Amount(_) => {
-                [Text("Tak terbatas", "Unlimited"), Text("Isi sendiri", "Custom")][index]
-                    .get(lang)
-                    .into()
-            }
+            Self::Amount(_) => [
+                Text("Tak terbatas", "Unlimited"),
+                Text("Isi sendiri", "Custom"),
+                Text("Pengali", "Multiplier"),
+            ][index]
+                .get(lang)
+                .into(),
+            Self::Multiplier => format!("×{}", MULTIPLIERS[index]),
+            Self::FireRate => format!("×{}", FIRE_RATES[index]),
             Self::Zombie => ZOMBIES[index].0.get(lang).into(),
         }
     }
@@ -77,23 +96,42 @@ impl Menu {
                 .unwrap_or_default(),
             Self::Zombie => app.zombie(),
             Self::Damage => app.damage(),
-            Self::Amount(resource) => usize::from(app.amount(resource).custom),
+            Self::Amount(resource) => MODES
+                .iter()
+                .position(|&mode| mode == app.amount(resource).mode)
+                .unwrap_or_default(),
+            Self::Multiplier => app.amount(Resource::Sun).times,
+            Self::FireRate => app.fire(),
         }
     }
 
-    fn anchor(self) -> Area {
-        let index = CATALOG
+    fn index(self) -> usize {
+        CATALOG
             .iter()
             .position(|feature| match (self, feature.effect) {
                 (Self::Speed, Some(Effect::GameSpeed))
                 | (Self::Zombie, Some(Effect::SpawnZombie))
-                | (Self::Damage, Some(Effect::Damage)) => true,
+                | (Self::Damage, Some(Effect::Damage))
+                | (Self::FireRate, Some(Effect::FastFire))
+                | (Self::Multiplier, Some(Effect::Freeze(Resource::Sun))) => true,
                 (Self::Amount(wanted), Some(Effect::Freeze(found))) => wanted == found,
                 _ => false,
             })
-            .unwrap_or_default();
+            .unwrap_or_default()
+    }
+
+    fn visible(self, modes: [Mode; 2], page: usize) -> bool {
+        place(self.index()).0 == page
+            && (self != Self::Multiplier || modes[Resource::Sun as usize] == Mode::Multiplier)
+    }
+
+    fn anchor(self) -> Area {
+        if self == Self::Multiplier {
+            let mode = Self::Amount(Resource::Sun).anchor();
+            return Area::new(mode.x - 66, mode.y, 60, mode.h);
+        }
         let width = self.layout().2;
-        Area::new(WIDTH - 78 - width, row(index).y + 8, width, 26)
+        Area::new(WIDTH - 78 - width, row(self.index()).y + 8, width, 26)
     }
 
     fn area(self) -> Area {
@@ -101,7 +139,13 @@ impl Menu {
         let anchor = self.anchor();
         let width = columns * item_width + 8;
         let height = (count as i32 + columns - 1) / columns * ITEM + 8;
-        Area::new(anchor.x + anchor.w - width, anchor.y - height - 4, width, height)
+        let above = anchor.y - height - 4;
+        let y = if above >= titlebar::HEIGHT {
+            above
+        } else {
+            (anchor.y + anchor.h + 4).min(HEIGHT - height).max(titlebar::HEIGHT)
+        };
+        Area::new(anchor.x + anchor.w - width, y, width, height)
     }
 
     fn item(self, index: usize) -> Area {
@@ -110,6 +154,21 @@ impl Menu {
         let (column, line) = (index as i32 % columns, index as i32 / columns);
         Area::new(area.x + 4 + column * item_width, area.y + 4 + line * ITEM, item_width, ITEM)
     }
+}
+
+fn place(index: usize) -> (usize, usize) {
+    PAGES
+        .iter()
+        .enumerate()
+        .find_map(|(page, list)| {
+            list.iter().position(|&found| found == index).map(|line| (page, line))
+        })
+        .unwrap_or_default()
+}
+
+fn tab(index: usize) -> Area {
+    let width = (WIDTH - 32) / NAMES.len() as i32;
+    Area::new(16 + index as i32 * width, BANNER + 8, width, 30)
 }
 
 fn win_button() -> Area {
@@ -122,10 +181,16 @@ fn input_box(resource: Resource) -> Area {
 }
 
 fn row(index: usize) -> Area {
-    Area::new(16, TOP + index as i32 * STEP, WIDTH - 32, STEP - 2)
+    Area::new(16, TOP + place(index).1 as i32 * STEP, WIDTH - 32, STEP - 2)
 }
 
-pub fn hit(x: i32, y: i32, menu: Option<Menu>, custom: [bool; 2]) -> Option<Target> {
+pub fn hit(
+    x: i32,
+    y: i32,
+    menu: Option<Menu>,
+    modes: [Mode; 2],
+    page: usize,
+) -> Option<Target> {
     menu.and_then(|open| {
         (0..open.layout().0)
             .find(|&index| open.item(index).contains(x, y))
@@ -134,18 +199,25 @@ pub fn hit(x: i32, y: i32, menu: Option<Menu>, custom: [bool; 2]) -> Option<Targ
     .or_else(|| {
         PICKERS
             .into_iter()
-            .find(|picker| picker.anchor().contains(x, y))
+            .find(|picker| picker.visible(modes, page) && picker.anchor().contains(x, y))
             .map(Target::Picker)
     })
     .or_else(|| win_button().contains(x, y).then_some(Target::Win))
+    .or_else(|| (0..NAMES.len()).find(|&index| tab(index).contains(x, y)).map(Target::Tab))
     .or_else(|| {
         RESOURCES
             .into_iter()
-            .find(|&resource| custom[resource as usize] && input_box(resource).contains(x, y))
+            .find(|&resource| {
+                page == 0
+                    && modes[resource as usize] == Mode::Custom
+                    && input_box(resource).contains(x, y)
+            })
             .map(Target::Input)
     })
     .or_else(|| {
-        (0..CATALOG.len())
+        PAGES[page]
+            .iter()
+            .copied()
             .find(|&index| row(index).contains(x, y))
             .map(Target::Row)
     })
@@ -159,7 +231,7 @@ pub fn draw(
     menu: Option<Menu>,
     input: Option<&(Resource, String)>,
 ) {
-    let header = Area::new(0, 0, WIDTH, TOP);
+    let header = Area::new(0, 0, WIDTH, BANNER);
     HEADER.with(|picture| canvas.image(header, picture));
     canvas.shade(header, 0x50);
     canvas.text(Area::new(29, 49, 240, 36), "PvZ Replanted", Font::Title, 0x000000, false);
@@ -180,7 +252,22 @@ pub fn draw(
         canvas.text(Area::new(196, 92, 208, 26), detail, Font::Small, theme.muted, true);
     }
 
-    for (index, feature) in CATALOG.iter().enumerate() {
+    let bar = tab(0);
+    let strip = Area::new(bar.x, bar.y, bar.w * NAMES.len() as i32, bar.h);
+    canvas.round(strip, 8, theme.surface);
+    for (index, name) in NAMES.into_iter().enumerate() {
+        let selected = index == app.page();
+        if selected {
+            canvas.round(tab(index), 8, theme.accent);
+        } else if hover == Some(Target::Tab(index)) {
+            canvas.round(tab(index), 8, theme.hover);
+        }
+        let color = if selected { 0xFFFFFF } else { theme.muted };
+        canvas.text(tab(index), name.get(lang), Font::Body, color, true);
+    }
+
+    for &index in PAGES[app.page()] {
+        let feature = &CATALOG[index];
         let area = row(index);
         if hover == Some(Target::Row(index)) {
             canvas.round(area, 10, theme.hover);
@@ -198,7 +285,7 @@ pub fn draw(
 
     for resource in RESOURCES {
         let amount = app.amount(resource);
-        if !amount.custom {
+        if app.page() != 0 || amount.mode != Mode::Custom {
             continue;
         }
         let area = input_box(resource);
@@ -233,11 +320,8 @@ pub fn draw(
     canvas.round(win_button(), 8, fill);
     canvas.text(win_button(), label.get(lang), Font::Small, color, true);
 
-    for picker in PICKERS {
+    for picker in PICKERS.into_iter().filter(|picker| picker.visible(app.modes(), app.page())) {
         draw_picker(canvas, theme, app, hover, picker);
-    }
-    if let Some(open) = menu {
-        draw_menu(canvas, theme, app, hover, open);
     }
 
     let footer = Area::new(0, HEIGHT - 52, WIDTH, 52);
@@ -254,6 +338,10 @@ pub fn draw(
         0xFFFFFF,
         true,
     );
+
+    if let Some(open) = menu {
+        draw_menu(canvas, theme, app, hover, open);
+    }
 }
 
 fn draw_picker(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, picker: Menu) {

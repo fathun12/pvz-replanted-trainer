@@ -1,5 +1,6 @@
 use super::cheats::{
-    self, Amount, CATALOG, Effect, Hook, Lang, PATCHES, Patch, RESOURCES, Resource, Text,
+    self, Amount, CATALOG, Effect, Hook, Lang, MODES, MULTIPLIERS, Mode, PATCHES, Patch,
+    RESOURCES, Resource, Text,
 };
 use super::error::Result;
 use super::game::{MODULE_NAME, PROCESS_NAME, signatures};
@@ -121,6 +122,7 @@ impl Session {
         enabled: &[bool],
         factor: f32,
         damage: f32,
+        fire: i32,
         amounts: &mut [Amount; 2],
         lang: Lang,
     ) -> String {
@@ -160,8 +162,17 @@ impl Session {
         }
         let mut failure = None;
         let hit = active.iter().any(|effect| matches!(effect, Effect::Damage)).then_some(damage);
+        let boost = active
+            .iter()
+            .any(|effect| matches!(effect, Effect::Freeze(Resource::Sun)))
+            .then(|| amounts[Resource::Sun as usize].multiplier())
+            .flatten();
+        let rapid = active.iter().any(|effect| matches!(effect, Effect::FastFire));
+        let extra = rapid.then_some(fire - 1);
         for (state, patch) in self.patches.iter_mut().zip(PATCHES) {
             let on = match patch {
+                Patch::SunMultiplier => boost.is_some(),
+                Patch::RapidFire => extra.is_some(),
                 Patch::Damage => hit.is_some(),
                 Patch::BowlingKill => hit == Some(cheats::INSTANT),
                 _ => active
@@ -171,12 +182,21 @@ impl Session {
             if on && state.is_none() {
                 *state = Some(patch.install(&self.process));
             }
-            if patch == Patch::Damage
-                && let (Some(value), Some(Ok(hooks))) = (hit, &*state)
-            {
-                let written =
-                    hooks.iter().try_for_each(|hook| hook.set_factor(&self.process, value));
-                failure = failure.or(written.err().map(|error| format!("{patch:?}: {error:?}")));
+            if let Some(Ok(hooks)) = &*state {
+                let written = match patch {
+                    Patch::Damage => hit.map(|value| {
+                        hooks.iter().try_for_each(|hook| hook.set_factor(&self.process, value))
+                    }),
+                    Patch::RapidFire => extra.map(|value| {
+                        hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
+                    }),
+                    Patch::SunMultiplier => boost.map(|value| {
+                        hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
+                    }),
+                    _ => None,
+                };
+                let error = written.and_then(Result::err);
+                failure = failure.or(error.map(|error| format!("{patch:?}: {error:?}")));
             }
             let error = match state {
                 Some(Ok(hooks)) => hooks
@@ -254,6 +274,8 @@ pub struct App {
     win: WinState,
     zombie: usize,
     lang: Lang,
+    fire: usize,
+    page: usize,
 }
 
 impl App {
@@ -261,15 +283,16 @@ impl App {
         let connected = self.session.is_some();
         match &self.session {
             Some(session) if !session.process.is_alive() => {
-                *self = Self { lang: self.lang, ..Self::default() }
+                *self = Self { lang: self.lang, page: self.page, ..Self::default() }
             }
             Some(_) => {}
             None => self.session = Session::attach(),
         }
         let (factor, damage, lang) = (self.factor(), cheats::DAMAGES[self.damage], self.lang);
+        let fire = cheats::FIRE_RATES[self.fire];
         let waiting = self.amounts.map(|amount| amount.pending);
         let detail = self.session.as_mut().map(|session| {
-            session.apply(&self.enabled, factor, damage, &mut self.amounts, lang)
+            session.apply(&self.enabled, factor, damage, fire, &mut self.amounts, lang)
         });
         let win = self.session.as_ref().map(Session::win_state).unwrap_or_default();
         let changed = connected != self.session.is_some()
@@ -335,20 +358,46 @@ impl App {
         self.amounts[resource as usize]
     }
 
-    pub fn custom(&self) -> [bool; 2] {
-        self.amounts.map(|amount| amount.custom)
+    pub fn modes(&self) -> [Mode; 2] {
+        self.amounts.map(|amount| amount.mode)
     }
 
-    pub fn choose_mode(&mut self, resource: Resource, custom: bool) {
-        let amount = &mut self.amounts[resource as usize];
-        amount.custom = custom;
-        amount.pending = false;
+    pub fn choose_mode(&mut self, resource: Resource, index: usize) {
+        if index < resource.modes() {
+            let amount = &mut self.amounts[resource as usize];
+            amount.mode = MODES[index];
+            amount.pending = false;
+        }
+    }
+
+    pub fn choose_multiplier(&mut self, index: usize) {
+        if index < MULTIPLIERS.len() {
+            self.amounts[Resource::Sun as usize].times = index;
+        }
     }
 
     pub fn enter(&mut self, resource: Resource, typed: i32) {
         let amount = &mut self.amounts[resource as usize];
         amount.value = Some((typed / resource.scale()).min(resource.limit()));
         amount.pending = true;
+    }
+
+    pub fn choose_fire(&mut self, index: usize) {
+        if index < cheats::FIRE_RATES.len() {
+            self.fire = index;
+        }
+    }
+
+    pub fn fire(&self) -> usize {
+        self.fire
+    }
+
+    pub fn set_page(&mut self, page: usize) {
+        self.page = page;
+    }
+
+    pub fn page(&self) -> usize {
+        self.page
     }
 
     pub fn choose_damage(&mut self, index: usize) {

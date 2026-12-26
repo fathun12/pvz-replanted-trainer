@@ -113,8 +113,9 @@ fn point(lparam: LPARAM) -> (i32, i32) {
 fn target_at(window: HWND, lparam: LPARAM) -> Option<Target> {
     let (x, y) = point(lparam);
     let (x, y) = logical(window, x, y);
-    let (menu, custom) = VIEW.with_borrow(|view| (view.menu, view.app.custom()));
-    titlebar::hit(x, y).or_else(|| controls::hit(x, y, menu, custom))
+    let (menu, modes, page) =
+        VIEW.with_borrow(|view| (view.menu, view.app.modes(), view.app.page()));
+    titlebar::hit(x, y).or_else(|| controls::hit(x, y, menu, modes, page))
 }
 
 fn redraw(window: HWND) {
@@ -186,9 +187,12 @@ fn click(window: HWND, target: Option<Target>) {
         Some(Target::Choice(index)) => VIEW.with_borrow_mut(|view| match open {
             Some(controls::Menu::Zombie) => view.app.choose_zombie(index),
             Some(controls::Menu::Damage) => view.app.choose_damage(index),
-            Some(controls::Menu::Amount(resource)) => view.app.choose_mode(resource, index == 1),
+            Some(controls::Menu::Amount(resource)) => view.app.choose_mode(resource, index),
+            Some(controls::Menu::Multiplier) => view.app.choose_multiplier(index),
+            Some(controls::Menu::FireRate) => view.app.choose_fire(index),
             _ => view.app.choose(index),
         }),
+        Some(Target::Tab(page)) => VIEW.with_borrow_mut(|view| view.app.set_page(page)),
         Some(Target::Language) => VIEW.with_borrow_mut(|view| {
             let lang = view.app.lang().next();
             view.app.set_lang(lang);

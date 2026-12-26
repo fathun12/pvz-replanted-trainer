@@ -8,6 +8,11 @@ pub const PLANT_SQUISH: &str = "40 53 48 83 EC 20 80 3D ?? ?? ?? ?? 00 48 8B D9 
     48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 01 83 7B 70 11 75 1B \
     83 BB 88 00 00 00 05 74 69";
 pub const BOWLING_KILL: usize = 56;
+pub const UPDATE_SHOOTER: &str = "8B 83 A4 00 00 00 FF C8 48 89 7C 24 40 89 83 A4 00 00 00 \
+    85 C0 0F 8F 2E 02 00 00";
+pub const ADD_SUN: &str = "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 80 3D ?? ?? ?? ?? 00 \
+    41 8B F8 8B F2 48 8B D9 75 13 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 01 \
+    48 8B 8B E0 01 00 00";
 pub const FOG_LIMIT: &str = "49 8B F7 41 BD FF 00 00 00 66 90 45 3B DF BB C8 00 00 00 \
     44 8B D5 48 8B D5 41 0F 45 DD";
 pub const FOG_LIMITS: [usize; 2] = [5, 15];

@@ -10,11 +10,29 @@ pub enum Resource {
 
 pub const RESOURCES: [Resource; 2] = [Resource::Sun, Resource::Coin];
 
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Mode {
+    #[default]
+    Unlimited,
+    Custom,
+    Multiplier,
+}
+
+pub const MODES: [Mode; 3] = [Mode::Unlimited, Mode::Custom, Mode::Multiplier];
+pub const MULTIPLIERS: [i32; 5] = [2, 3, 4, 5, 6];
+
 impl Resource {
     pub const fn limit(self) -> i32 {
         match self {
             Self::Sun => 9990,
             Self::Coin => 999_999,
+        }
+    }
+
+    pub const fn modes(self) -> usize {
+        match self {
+            Self::Sun => 3,
+            Self::Coin => 2,
         }
     }
 
@@ -28,14 +46,23 @@ impl Resource {
 
 #[derive(Clone, Copy, Default)]
 pub struct Amount {
-    pub custom: bool,
+    pub mode: Mode,
     pub value: Option<i32>,
     pub pending: bool,
+    pub times: usize,
 }
 
 impl Amount {
     pub fn target(self, resource: Resource) -> Option<i32> {
-        if self.custom { self.value } else { Some(resource.limit()) }
+        match self.mode {
+            Mode::Unlimited => Some(resource.limit()),
+            Mode::Custom => self.value,
+            Mode::Multiplier => None,
+        }
+    }
+
+    pub fn multiplier(self) -> Option<i32> {
+        (self.mode == Mode::Multiplier).then_some(MULTIPLIERS[self.times])
     }
 }
 

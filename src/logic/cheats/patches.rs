@@ -14,12 +14,18 @@ pub enum Patch {
     FreePlant,
     PlantAnywhere,
     NoFog,
+    SunMultiplier,
+    RapidFire,
 }
+
+pub const FIRE_RATES: [i32; 4] = [2, 4, 7, 10];
 
 pub const INSTANT: f32 = 1_000_000.0;
 pub const DAMAGES: [f32; 6] = [INSTANT, 1.5, 2.0, 3.0, 4.0, 5.0];
 
-pub const PATCHES: [Patch; 7] = [
+pub const PATCHES: [Patch; 9] = [
+    Patch::RapidFire,
+    Patch::SunMultiplier,
     Patch::Damage,
     Patch::BowlingKill,
     Patch::Invincible,
@@ -61,6 +67,12 @@ impl Patch {
                     find::BOWLING_KILL,
                 )?);
                 Ok(hooks)
+            }
+            Self::SunMultiplier => {
+                Hook::multiply_sun(process, find::ADD_SUN).map(|hook| vec![hook])
+            }
+            Self::RapidFire => {
+                Hook::rapid_fire(process, find::UPDATE_SHOOTER).map(|hook| vec![hook])
             }
             Self::AutoCollect => {
                 Hook::auto_collect(process, find::COIN_UPDATE, find::COIN_COLLECT)

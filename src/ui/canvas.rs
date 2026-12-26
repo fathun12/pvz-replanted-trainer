@@ -150,6 +150,9 @@ impl Canvas {
             Font::Small => ("Segoe UI", 12, 400),
             Font::Icon => ("Segoe MDL2 Assets", 10, 400),
         };
+        if value.is_empty() {
+            return;
+        }
         let wide: Vec<u16> = value.encode_utf16().collect();
         let mut rect = self.rect(area);
         let align = if centered { DT_CENTER } else { DT_LEFT };

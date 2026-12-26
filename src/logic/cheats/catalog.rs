@@ -39,6 +39,7 @@ pub enum Effect {
     DragPlant,
     SpawnZombie,
     Damage,
+    FastFire,
 }
 
 pub struct Feature {
@@ -56,7 +57,7 @@ const fn feature(
     Feature { key, name: Text(id, en), effect: Some(effect) }
 }
 
-pub const CATALOG: [Feature; 13] = [
+pub const CATALOG: [Feature; 14] = [
     feature("F1", "Sun", "Sun", Effect::Freeze(Resource::Sun)),
     feature("F2", "Coin", "Coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
@@ -70,4 +71,5 @@ pub const CATALOG: [Feature; 13] = [
     feature("F11", "Kecepatan", "Game speed", Effect::GameSpeed),
     feature("Drag", "Geser tanaman", "Move plants", Effect::DragPlant),
     feature("MMB", "Spawn zombie", "Spawn zombie", Effect::SpawnZombie),
+    feature("", "Tembakan cepat", "Rapid fire", Effect::FastFire),
 ];

@@ -319,6 +319,38 @@ impl Hook {
         Ok(hook)
     }
 
+    pub fn multiply_sun(process: &Process, signature: &str) -> Result<Self> {
+        const MULTIPLY: [u8; 7] = [0x0F, 0xAF, 0x15, (SLOT - 7) as u8, 0, 0, 0];
+        let hook = Self::prepare(process, signature, &MULTIPLY, JUMP)?;
+        hook.set_multiplier(process, 1)?;
+        Ok(hook)
+    }
+
+    pub fn rapid_fire(process: &Process, signature: &str) -> Result<Self> {
+        const BOOST: [u8; 95] = [
+            0x83, 0xBB, 0xDC, 0, 0, 0, 0x01, 0x90, 0x7F, 0x0E,
+            0x8B, 0x05, (SLOT - 16) as u8, 0, 0, 0,
+            0x29, 0x83, 0xA4, 0, 0, 0, 0xEB, 0x47,
+            0x83, 0x7B, 0x70, 0x28, 0x74, 0x41,
+            0x83, 0x7B, 0x70, 0x2A, 0x74, 0x3B,
+            0x83, 0x7B, 0x70, 0x2B, 0x74, 0x35,
+            0xB8, 0x02, 0, 0, 0,
+            0x83, 0x7B, 0x70, 0x0A, 0x75, 0x05, 0xB8, 0x10, 0, 0, 0,
+            0x83, 0x7B, 0x70, 0x07, 0x74, 0x0C,
+            0x83, 0x7B, 0x70, 0x1C, 0x74, 0x06,
+            0x83, 0x7B, 0x70, 0x34, 0x75, 0x05, 0xB8, 0x1A, 0, 0, 0,
+            0x39, 0x83, 0xDC, 0, 0, 0, 0x7E, 0x06,
+            0x89, 0x83, 0xDC, 0, 0, 0,
+        ];
+        let hook = Self::prepare(process, signature, &BOOST, 6)?;
+        hook.set_multiplier(process, 0)?;
+        Ok(hook)
+    }
+
+    pub fn set_multiplier(&self, process: &Process, value: i32) -> Result<()> {
+        process.write(self.slot, &value.to_le_bytes())
+    }
+
     pub fn set_factor(&self, process: &Process, value: f32) -> Result<()> {
         process.write(self.slot + 4, &value.to_le_bytes())
     }
