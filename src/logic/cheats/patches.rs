@@ -13,18 +13,20 @@ pub enum Patch {
     AutoCollect,
     FreePlant,
     PlantAnywhere,
+    NoFog,
 }
 
 pub const INSTANT: f32 = 1_000_000.0;
 pub const DAMAGES: [f32; 6] = [INSTANT, 1.5, 2.0, 3.0, 4.0, 5.0];
 
-pub const PATCHES: [Patch; 6] = [
+pub const PATCHES: [Patch; 7] = [
     Patch::Damage,
     Patch::BowlingKill,
     Patch::Invincible,
     Patch::AutoCollect,
     Patch::FreePlant,
     Patch::PlantAnywhere,
+    Patch::NoFog,
 ];
 
 impl Patch {
@@ -67,6 +69,10 @@ impl Patch {
             Self::FreePlant => [find::GET_COST, find::CURRENT_COST]
                 .into_iter()
                 .map(|signature| Hook::overwrite(process, signature, 0, &RETURN_ZERO))
+                .collect(),
+            Self::NoFog => find::FOG_LIMITS
+                .into_iter()
+                .map(|at| Hook::overwrite(process, find::FOG_LIMIT, at, &[0]))
                 .collect(),
             Self::PlantAnywhere => {
                 Hook::plant_anywhere(process, find::CAN_PLANT).map(|hook| vec![hook])

@@ -123,14 +123,6 @@ pub fn is_running(process: &Process, slot: usize) -> bool {
         })
 }
 
-pub fn blow_fog(process: &Process, slot: usize) {
-    if is_live(process, slot) != Some(true) {
-        return;
-    }
-    if let Some(board) = pointer(process, slot) {
-        let _ = process.write(board + at::BOARD_FOG_BLOWN, &3000i32.to_le_bytes());
-    }
-}
 
 pub fn readout(process: &Process, slot: usize, store: Option<&Hook>) -> String {
     let show = |value: Option<i32>| value.map_or("-".into(), |found| found.to_string());

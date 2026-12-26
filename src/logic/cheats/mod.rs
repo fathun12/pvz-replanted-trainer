@@ -26,6 +26,5 @@ pub fn apply(process: &Process, slot: usize, effect: Effect) {
         Effect::Patch(_) | Effect::GameSpeed | Effect::DragPlant => {}
         Effect::SpawnZombie | Effect::Damage | Effect::Freeze(_) => {}
         Effect::FreezeZombies => zombies::stall(process, slot),
-        Effect::NoFog => freeze::blow_fog(process, slot),
     }
 }
