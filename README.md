@@ -74,7 +74,7 @@ src/
 - Spawn zombie supports day and night lawns only.
 - Moving plants onto graves has not been tested. Plant anywhere can produce unusual behavior.
 - Spawning a zombie type in a level where it does not normally appear may be unstable.
-- Not yet verified: F3 on other timed plants and sleeping mushrooms, F4 on some zombie types and the final boss, and F6 against Spikerock damage, explosions, and boss attacks.
+- Not yet verified: F3 on other timed plants and sleeping mushrooms, F4 on some zombie types, and F6 against Spikerock damage, explosions, and boss attacks.
 - Coins and level progress changed by the trainer may persist in your save. Back up your save first.
 - If the trainer is force-closed, restart the game.
 - Antivirus software may flag the trainer because it reads, writes, and patches another process's memory.
