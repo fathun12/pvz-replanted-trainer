@@ -3,9 +3,10 @@ use crate::logic::process::Process;
 use crate::logic::scan::{self, Pattern};
 
 const JUMP: usize = 5;
-const SLOT: usize = 192;
+const SLOT: usize = 256;
 const REQUEST: usize = SLOT + 8;
 const WIN: usize = SLOT + 12;
+const SPAWN: usize = SLOT + 16;
 const STORE_RCX: [u8; 7] = [0x48, 0x89, 0x0D, (SLOT - 7) as u8, 0, 0, 0];
 const MAX_DAMAGE: [u8; 5] = [0xBA, 0x40, 0x42, 0x0F, 0x00];
 
@@ -62,6 +63,26 @@ fn win_stub(address: usize, start: usize) -> Vec<u8> {
     .concat()
 }
 
+fn spawn_stub(address: usize, start: usize) -> Vec<u8> {
+    let relative = |field: usize, end: usize| ((field - start - end) as u32).to_le_bytes();
+    [
+        &[0x8B, 0x05][..],
+        &relative(SPAWN, 6),
+        &[0x85, 0xC0, 0x74, 0x46],
+        &[0x80, 0xB9, 0x18, 0x01, 0, 0, 0, 0x75, 0x3D, 0xC7, 0x05],
+        &relative(SPAWN, 29),
+        &[0, 0, 0, 0, 0xFF, 0xC8, 0x51, 0x52, 0x48, 0x83, 0xEC, 0x28, 0x8B, 0xD0],
+        &[0x44, 0x8B, 0x05],
+        &relative(SPAWN + 4, 46),
+        &[0x44, 0x8B, 0x0D],
+        &relative(SPAWN + 8, 53),
+        &[0x48, 0xC7, 0x44, 0x24, 0x20, 0, 0, 0, 0, 0x48, 0xB8],
+        &(address as u64).to_le_bytes(),
+        &[0xFF, 0xD0, 0x48, 0x83, 0xC4, 0x28, 0x5A, 0x59],
+    ]
+    .concat()
+}
+
 fn collect_stub(address: usize) -> Vec<u8> {
     [
         &[0x8B, 0x81, 0xB0, 0, 0, 0, 0xFF, 0xC8, 0x83, 0xF8, 0x05, 0x77, 0x3B][..],
@@ -108,6 +129,18 @@ impl Hook {
         process.write(self.slot + WIN - SLOT, &i32::from(pending).to_le_bytes())
     }
 
+    pub fn request_spawn(
+        &self,
+        process: &Process,
+        kind: i32,
+        column: i32,
+        row: i32,
+    ) -> Result<()> {
+        let request = self.slot + SPAWN - SLOT;
+        process.write(request + 4, &[column.to_le_bytes(), row.to_le_bytes()].concat())?;
+        process.write(request, &(kind + 1).to_le_bytes())
+    }
+
     pub fn win_pending(&self, process: &Process) -> bool {
         process
             .read(self.slot + WIN - SLOT)
@@ -119,6 +152,7 @@ impl Hook {
         signature: &str,
         setter: Option<usize>,
         fade: Option<usize>,
+        spawner: Option<usize>,
     ) -> Result<Self> {
         let mut prefix = STORE_RCX.to_vec();
         if let Some(address) = setter {
@@ -126,6 +160,9 @@ impl Hook {
         }
         if let Some(address) = fade {
             prefix.extend(win_stub(address, prefix.len()));
+        }
+        if let Some(address) = spawner {
+            prefix.extend(spawn_stub(address, prefix.len()));
         }
         let hook = Self::prepare(process, signature, &prefix, 6)?;
         hook.set(process, true)?;
@@ -214,7 +251,7 @@ impl Hook {
 
     fn detour(process: &Process, target: usize, original: Vec<u8>, prefix: &[u8]) -> Result<Self> {
         let stolen = original.len();
-        let cave = process.allocate_near(SLOT + 16)?;
+        let cave = process.allocate_near(SLOT + 32)?;
         let back = jump(cave + prefix.len() + stolen, target + stolen)?;
         process.write(cave, &[prefix, original.as_slice(), back.as_slice()].concat())?;
 

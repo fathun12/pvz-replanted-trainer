@@ -1,7 +1,7 @@
 use super::canvas::{Area, Canvas, Font};
 use super::theme::Theme;
 use crate::logic::app::{App, WinState};
-use crate::logic::cheats::{CATALOG, Effect, FACTORS};
+use crate::logic::cheats::{CATALOG, Effect, FACTORS, ZOMBIES};
 
 pub const WIDTH: i32 = 420;
 pub const HEIGHT: i32 = TOP + CATALOG.len() as i32 * STEP + 52;
@@ -11,13 +11,75 @@ const STEP: i32 = 44;
 const ITEM: i32 = 28;
 
 #[derive(Clone, Copy, PartialEq)]
+pub enum Menu {
+    Speed,
+    Zombie,
+}
+
+#[derive(Clone, Copy, PartialEq)]
 pub enum Target {
     Minimize,
     Close,
     Row(usize),
-    Speed,
+    Picker(Menu),
     Choice(usize),
     Win,
+}
+
+impl Menu {
+    fn layout(self) -> (usize, i32, i32, i32) {
+        match self {
+            Self::Speed => (FACTORS.len(), 1, 60, 60),
+            Self::Zombie => (ZOMBIES.len(), 2, 110, 100),
+        }
+    }
+
+    fn label(self, index: usize) -> String {
+        match self {
+            Self::Speed => format!("×{}", FACTORS[index]),
+            Self::Zombie => ZOMBIES[index].0.into(),
+        }
+    }
+
+    fn selected(self, app: &App) -> usize {
+        match self {
+            Self::Speed => FACTORS
+                .iter()
+                .position(|&factor| factor == app.factor())
+                .unwrap_or_default(),
+            Self::Zombie => app.zombie(),
+        }
+    }
+
+    fn anchor(self) -> Area {
+        let index = CATALOG
+            .iter()
+            .position(|feature| {
+                matches!(
+                    (self, feature.effect),
+                    (Self::Speed, Some(Effect::GameSpeed))
+                        | (Self::Zombie, Some(Effect::SpawnZombie))
+                )
+            })
+            .unwrap_or_default();
+        let width = self.layout().2;
+        Area::new(WIDTH - 78 - width, row(index).y + 8, width, 26)
+    }
+
+    fn area(self) -> Area {
+        let (count, columns, _, item_width) = self.layout();
+        let anchor = self.anchor();
+        let width = columns * item_width + 8;
+        let height = (count as i32 + columns - 1) / columns * ITEM + 8;
+        Area::new(anchor.x + anchor.w - width, anchor.y - height - 4, width, height)
+    }
+
+    fn item(self, index: usize) -> Area {
+        let (_, columns, _, item_width) = self.layout();
+        let area = self.area();
+        let (column, line) = (index as i32 % columns, index as i32 / columns);
+        Area::new(area.x + 4 + column * item_width, area.y + 4 + line * ITEM, item_width, ITEM)
+    }
 }
 
 fn win_button() -> Area {
@@ -28,44 +90,28 @@ fn row(index: usize) -> Area {
     Area::new(16, TOP + index as i32 * STEP, WIDTH - 32, STEP - 2)
 }
 
-fn picker() -> Area {
-    let index = CATALOG
-        .iter()
-        .position(|feature| matches!(feature.effect, Some(Effect::GameSpeed)))
-        .unwrap_or_default();
-    Area::new(WIDTH - 138, row(index).y + 8, 60, 26)
-}
-
-fn menu_area() -> Area {
-    let anchor = picker();
-    let height = FACTORS.len() as i32 * ITEM + 8;
-    Area::new(anchor.x, anchor.y - height - 4, anchor.w, height)
-}
-
-fn item(index: usize) -> Area {
-    let menu = menu_area();
-    Area::new(menu.x + 4, menu.y + 4 + index as i32 * ITEM, menu.w - 8, ITEM)
-}
-
-pub fn hit(x: i32, y: i32, menu: bool) -> Option<Target> {
-    let choice = || {
-        (0..FACTORS.len())
-            .find(|&index| item(index).contains(x, y))
+pub fn hit(x: i32, y: i32, menu: Option<Menu>) -> Option<Target> {
+    menu.and_then(|open| {
+        (0..open.layout().0)
+            .find(|&index| open.item(index).contains(x, y))
             .map(Target::Choice)
-    };
-    menu.then(choice)
-        .flatten()
-        .or_else(|| picker().contains(x, y).then_some(Target::Speed))
-        .or_else(|| win_button().contains(x, y).then_some(Target::Win))
-        .or_else(|| {
-            (0..CATALOG.len())
-                .find(|&index| row(index).contains(x, y))
-                .map(Target::Row)
-        })
+    })
+    .or_else(|| {
+        [Menu::Speed, Menu::Zombie]
+            .into_iter()
+            .find(|picker| picker.anchor().contains(x, y))
+            .map(Target::Picker)
+    })
+    .or_else(|| win_button().contains(x, y).then_some(Target::Win))
+    .or_else(|| {
+        (0..CATALOG.len())
+            .find(|&index| row(index).contains(x, y))
+            .map(Target::Row)
+    })
 }
 
-pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, menu: bool) {
-    canvas.text(Area::new(28, 48, 360, 36), "PvZ Replanted", Font::Title, theme.text, false);
+pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, menu: Option<Menu>) {
+    canvas.text(Area::new(28, 48, 240, 36), "PvZ Replanted", Font::Title, theme.text, false);
 
     let status = if app.is_connected() { "Terhubung" } else { "Game belum terhubung" };
     canvas.round(Area::new(28, 92, 160, 26), 8, theme.surface);
@@ -81,7 +127,7 @@ pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, me
             canvas.round(area, 10, theme.hover);
         }
         canvas.text(Area::new(28, area.y, 36, area.h), feature.key, Font::Small, theme.muted, false);
-        canvas.text(Area::new(68, area.y, 200, area.h), feature.name, Font::Body, theme.text, false);
+        canvas.text(Area::new(68, area.y, 160, area.h), feature.name, Font::Body, theme.text, false);
 
         let on = app.is_enabled(index);
         let track = Area::new(WIDTH - 68, area.y + 11, 36, 20);
@@ -105,39 +151,44 @@ pub fn draw(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, me
     canvas.round(win_button(), 8, fill);
     canvas.text(win_button(), label, Font::Small, color, true);
 
-    draw_picker(canvas, theme, app, hover, menu);
+    for picker in [Menu::Speed, Menu::Zombie] {
+        draw_picker(canvas, theme, app, hover, picker);
+    }
+    if let Some(open) = menu {
+        draw_menu(canvas, theme, app, hover, open);
+    }
 
     canvas.text(
         Area::new(0, HEIGHT - 44, WIDTH, 24),
-        "F1 sampai F11, geser tanaman pakai klik kanan",
+        "Klik kanan geser tanaman, klik tengah spawn",
         Font::Small,
         theme.muted,
         true,
     );
 }
 
-fn draw_picker(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, menu: bool) {
-    let anchor = picker();
-    let fill = if hover == Some(Target::Speed) { theme.hover } else { theme.surface };
+fn draw_picker(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, picker: Menu) {
+    let anchor = picker.anchor();
+    let fill = if hover == Some(Target::Picker(picker)) { theme.hover } else { theme.surface };
     canvas.round(anchor, 8, fill);
-    let label = format!("×{}", app.factor());
-    canvas.text(Area::new(anchor.x, anchor.y, 40, anchor.h), &label, Font::Small, theme.text, true);
-    let chevron = Area::new(anchor.x + 38, anchor.y, 16, anchor.h);
+    let label = picker.label(picker.selected(app));
+    let text = Area::new(anchor.x, anchor.y, anchor.w - 20, anchor.h);
+    canvas.text(text, &label, Font::Small, theme.text, true);
+    let chevron = Area::new(anchor.x + anchor.w - 22, anchor.y, 16, anchor.h);
     canvas.text(chevron, "\u{E70E}", Font::Icon, theme.muted, true);
+}
 
-    if !menu {
-        return;
-    }
-    let area = menu_area();
+fn draw_menu(canvas: &Canvas, theme: &Theme, app: &App, hover: Option<Target>, open: Menu) {
+    let area = open.area();
     let border = Area::new(area.x - 1, area.y - 1, area.w + 2, area.h + 2);
     canvas.round(border, 11, theme.track);
     canvas.round(area, 10, theme.surface);
-    for (index, factor) in FACTORS.iter().enumerate() {
-        let entry = item(index);
+    for index in 0..open.layout().0 {
+        let entry = open.item(index);
         if hover == Some(Target::Choice(index)) {
             canvas.round(entry, 6, theme.hover);
         }
-        let color = if *factor == app.factor() { theme.accent } else { theme.text };
-        canvas.text(entry, &format!("×{factor}"), Font::Small, color, true);
+        let color = if index == open.selected(app) { theme.accent } else { theme.text };
+        canvas.text(entry, &open.label(index), Font::Small, color, true);
     }
 }

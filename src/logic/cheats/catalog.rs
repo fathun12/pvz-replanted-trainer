@@ -10,6 +10,7 @@ pub enum Effect {
     NoFog,
     GameSpeed,
     DragPlant,
+    SpawnZombie,
 }
 
 pub struct Feature {
@@ -22,8 +23,7 @@ const fn feature(key: &'static str, name: &'static str, effect: Option<Effect>) 
     Feature { key, name, effect }
 }
 
-pub const CATALOG: [Feature; 12] = [
-    feature("Drag", "Geser tanaman", Some(Effect::DragPlant)),
+pub const CATALOG: [Feature; 13] = [
     feature("F1", "Sun tak terbatas", Some(Effect::Freeze(Resource::Sun))),
     feature("F2", "Coin tak terbatas", Some(Effect::Freeze(Resource::Coin))),
     feature("F3", "Tanpa cooldown", Some(Effect::NoCooldown)),
@@ -35,4 +35,6 @@ pub const CATALOG: [Feature; 12] = [
     feature("F9", "Tanam gratis", Some(Effect::Patch(Patch::FreePlant))),
     feature("F10", "Tanam di mana saja", Some(Effect::Patch(Patch::PlantAnywhere))),
     feature("F11", "Kecepatan", Some(Effect::GameSpeed)),
+    feature("Drag", "Geser tanaman", Some(Effect::DragPlant)),
+    feature("MMB", "Spawn zombie", Some(Effect::SpawnZombie)),
 ];

@@ -11,7 +11,7 @@ const HEIGHT: i32 = 100;
 const COLUMNS: i32 = 9;
 const ROWS: i32 = 5;
 
-fn cell(x: i32, y: i32) -> Option<(i32, i32)> {
+pub(super) fn cell(x: i32, y: i32) -> Option<(i32, i32)> {
     let column = (x - LEFT).div_euclid(WIDTH);
     let row = (y - TOP).div_euclid(HEIGHT);
     ((0..COLUMNS).contains(&column) && (0..ROWS).contains(&row)).then_some((column, row))

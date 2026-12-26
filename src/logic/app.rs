@@ -23,6 +23,8 @@ struct Session {
     mouse: Result<Hook>,
     held: Option<usize>,
     pressed: bool,
+    spawner: Result<usize>,
+    middle: bool,
 }
 
 impl Session {
@@ -30,18 +32,33 @@ impl Session {
         let process = Process::attach(PROCESS_NAME, MODULE_NAME).ok()?;
         let setter = cheats::setter(&process);
         let fade = cheats::fade_out(&process);
+        let spawner = cheats::spawner_address(&process);
         let board = Hook::capture_rcx(
             &process,
             signatures::BOARD_UPDATE,
             setter.as_ref().ok().copied(),
             fade.as_ref().ok().copied(),
+            spawner.as_ref().ok().copied(),
         );
         let scale = setter.and_then(|address| Hook::scale_time(&process, address));
         let factor = cheats::NORMAL;
         let mouse = Hook::capture_mouse(&process, signatures::MOUSE_MOVE);
         let patches = Default::default();
         let (held, pressed) = (None, false);
-        Some(Self { process, board, patches, scale, factor, fade, mouse, held, pressed })
+        let middle = false;
+        Some(Self {
+            process,
+            board,
+            patches,
+            scale,
+            factor,
+            fade,
+            mouse,
+            held,
+            pressed,
+            spawner,
+            middle,
+        })
     }
 
     fn drag(&mut self, down: bool) {
@@ -55,6 +72,16 @@ impl Session {
         } else if self.held.is_some() {
             self.relocate();
             self.held = None;
+        }
+    }
+
+    fn spawn(&mut self, down: bool, kind: i32) {
+        let clicked = down && !self.middle;
+        self.middle = down;
+        if clicked
+            && let (Ok(board), Ok(mouse), Ok(_)) = (&self.board, &self.mouse, &self.spawner)
+        {
+            cheats::add_zombie(&self.process, board, mouse, kind);
         }
     }
 
@@ -116,6 +143,7 @@ impl Session {
         let fast = active.iter().any(|effect| matches!(effect, Effect::GameSpeed));
         failure = failure.or(self.set_speed(if fast { factor } else { cheats::NORMAL }));
         failure = failure.or(self.fade.as_ref().err().map(|error| format!("Win: {error:?}")));
+        failure = failure.or(self.spawner.as_ref().err().map(|error| format!("Spawn: {error:?}")));
         failure = failure.or(self.mouse.as_ref().err().map(|error| format!("Mouse: {error:?}")));
         if !cheats::in_level(&self.process, slot) {
             self.held = None;
@@ -170,6 +198,7 @@ pub struct App {
     session: Option<Session>,
     detail: Option<String>,
     win: WinState,
+    zombie: usize,
 }
 
 impl App {
@@ -205,13 +234,27 @@ impl App {
         self.win
     }
 
-    pub fn drag(&mut self, down: bool) {
-        let on = CATALOG.iter().zip(self.enabled).any(|(feature, on)| {
-            on && matches!(feature.effect, Some(Effect::DragPlant))
-        });
-        if let Some(session) = &mut self.session {
-            session.drag(on && down);
+    pub fn mouse_buttons(&mut self, right: bool, middle: bool) {
+        let (mut drag, mut spawn) = (false, false);
+        for (feature, on) in CATALOG.iter().zip(self.enabled) {
+            drag |= on && matches!(feature.effect, Some(Effect::DragPlant));
+            spawn |= on && matches!(feature.effect, Some(Effect::SpawnZombie));
         }
+        let kind = cheats::ZOMBIES[self.zombie].1;
+        if let Some(session) = &mut self.session {
+            session.drag(drag && right);
+            session.spawn(spawn && middle, kind);
+        }
+    }
+
+    pub fn choose_zombie(&mut self, index: usize) {
+        if index < cheats::ZOMBIES.len() {
+            self.zombie = index;
+        }
+    }
+
+    pub fn zombie(&self) -> usize {
+        self.zombie
     }
 
     pub fn toggle(&mut self, index: usize) {

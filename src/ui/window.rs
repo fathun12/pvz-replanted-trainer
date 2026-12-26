@@ -20,7 +20,7 @@ use windows_sys::w;
 struct View {
     app: App,
     hover: Option<Target>,
-    menu: bool,
+    menu: Option<controls::Menu>,
 }
 
 thread_local! {
@@ -131,7 +131,8 @@ fn toggle(window: HWND, index: usize) {
 
 unsafe extern "system" fn track_drag(_: HWND, _: u32, _: usize, _: u32) {
     let down = unsafe { GetAsyncKeyState(VK_RBUTTON.into()) } < 0;
-    VIEW.with_borrow_mut(|view| view.app.drag(down));
+    let middle = unsafe { GetAsyncKeyState(VK_MBUTTON.into()) } < 0;
+    VIEW.with_borrow_mut(|view| view.app.mouse_buttons(down, middle));
 }
 
 fn click(window: HWND, target: Option<Target>) {
@@ -146,10 +147,15 @@ fn click(window: HWND, target: Option<Target>) {
                 ShowWindow(window, SW_MINIMIZE);
             }
         }
-        Some(Target::Speed) => VIEW.with_borrow_mut(|view| view.menu = !open),
-        Some(Target::Choice(index)) => VIEW.with_borrow_mut(|view| view.app.choose(index)),
-        Some(Target::Win) if !open => VIEW.with_borrow_mut(|view| view.app.win()),
-        Some(Target::Row(index)) if !open => toggle(window, index),
+        Some(Target::Picker(menu)) => {
+            VIEW.with_borrow_mut(|view| view.menu = (open != Some(menu)).then_some(menu))
+        }
+        Some(Target::Choice(index)) => VIEW.with_borrow_mut(|view| match open {
+            Some(controls::Menu::Zombie) => view.app.choose_zombie(index),
+            _ => view.app.choose(index),
+        }),
+        Some(Target::Win) if open.is_none() => VIEW.with_borrow_mut(|view| view.app.win()),
+        Some(Target::Row(index)) if open.is_none() => toggle(window, index),
         _ => {}
     }
     redraw(window);
