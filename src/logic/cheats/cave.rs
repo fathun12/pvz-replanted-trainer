@@ -40,6 +40,12 @@ fn jump(from: usize, to: usize) -> Result<[u8; JUMP]> {
     branch(0xE9, from, to)
 }
 
+fn absolute(to: usize) -> [u8; 14] {
+    let mut code = [0xFF, 0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    code[6..].copy_from_slice(&(to as u64).to_le_bytes());
+    code
+}
+
 fn speed_stub(address: usize) -> Vec<u8> {
     let read = (REQUEST - 13) as u32;
     let clear = (REQUEST - 27) as u32;
@@ -276,15 +282,16 @@ impl Hook {
         let destination = base
             + scan::rip_relative(&image, find(damage)? + reference, 1, JUMP)
                 .ok_or(Error::Range)?;
-        let cave = process.allocate_near(16)?;
+        let cave = process.allocate(32)?;
         let mut code = MAX_DAMAGE.to_vec();
         code.extend([0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9]);
-        code.extend(jump(cave + code.len(), destination)?);
+        code.extend(absolute(destination));
         process.write(cave, &code)?;
+        let gate = process.gate(&absolute(cave))?;
         Ok(Self {
             target: base + start,
             original: image[start..start + JUMP].to_vec(),
-            patch: branch(0xE8, base + start, cave)?.to_vec(),
+            patch: branch(0xE8, base + start, gate)?.to_vec(),
             slot: 0,
         })
     }
@@ -383,12 +390,12 @@ impl Hook {
 
     fn detour(process: &Process, target: usize, original: Vec<u8>, prefix: &[u8]) -> Result<Self> {
         let stolen = original.len();
-        let cave = process.allocate_near(SLOT * 4)?;
-        let back = jump(cave + prefix.len() + stolen, target + stolen)?;
+        let cave = process.allocate(SLOT * 4)?;
+        let back = absolute(target + stolen);
         process.write(cave, &[prefix, original.as_slice(), back.as_slice()].concat())?;
 
         let mut patch = vec![0x90; stolen];
-        patch[..JUMP].copy_from_slice(&jump(target, cave)?);
+        patch[..JUMP].copy_from_slice(&jump(target, process.gate(&absolute(cave))?)?);
 
         Ok(Self { target, original, patch, slot: cave + SLOT })
     }

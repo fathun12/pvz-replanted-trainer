@@ -4,6 +4,8 @@ use windows_sys::Win32::System::Diagnostics::Debug::*;
 use windows_sys::Win32::System::Memory::*;
 
 const CHUNK: usize = 0x10000;
+const ARENA: usize = 0x10000;
+const PADDING: u8 = 0xCC;
 
 impl Process {
     pub fn read_into(&self, address: usize, buffer: &mut [u8]) -> Result<()> {
@@ -41,23 +43,55 @@ impl Process {
         image
     }
 
-    pub fn allocate_near(&self, size: usize) -> Result<usize> {
-        const STEP: usize = 0x10000;
-        const RANGE: usize = 0x7000_0000;
-        (1..RANGE / STEP)
-            .filter_map(|index| self.module.base.checked_sub(index * STEP))
-            .map(|address| unsafe {
+    pub fn allocate(&self, size: usize) -> Result<usize> {
+        let size = size.next_multiple_of(16);
+        let (mut next, mut end) = self.arena.get();
+        if end - next < size {
+            let pointer = unsafe {
                 VirtualAllocEx(
                     self.handle.raw(),
-                    address as _,
-                    size,
+                    std::ptr::null(),
+                    ARENA,
                     MEM_COMMIT | MEM_RESERVE,
                     PAGE_EXECUTE_READWRITE,
                 )
-            })
-            .find(|pointer| !pointer.is_null())
-            .map(|pointer| pointer as usize)
-            .ok_or_else(Error::last_os)
+            };
+            if pointer.is_null() {
+                return Err(Error::last_os());
+            }
+            next = pointer as usize;
+            end = next + ARENA;
+        }
+        self.arena.set((next + size, end));
+        Ok(next)
+    }
+
+    pub fn gate(&self, code: &[u8]) -> Result<usize> {
+        let mut run = 0;
+        for (index, byte) in self.image().into_iter().enumerate() {
+            run = if byte == PADDING { run + 1 } else { 0 };
+            if run <= code.len() {
+                continue;
+            }
+            let address = self.module.base + index + 1 - code.len();
+            if self.executable(address) {
+                self.write(address, code)?;
+                return Ok(address);
+            }
+        }
+        Err(Error::Cave)
+    }
+
+    fn executable(&self, address: usize) -> bool {
+        const EXECUTE: u32 = PAGE_EXECUTE
+            | PAGE_EXECUTE_READ
+            | PAGE_EXECUTE_READWRITE
+            | PAGE_EXECUTE_WRITECOPY;
+        let mut region: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
+        let length = size_of::<MEMORY_BASIC_INFORMATION>();
+        let done =
+            unsafe { VirtualQueryEx(self.handle.raw(), address as _, &mut region, length) };
+        done != 0 && region.Protect & EXECUTE != 0
     }
 
     pub fn write(&self, address: usize, bytes: &[u8]) -> Result<()> {

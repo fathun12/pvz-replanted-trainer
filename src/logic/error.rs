@@ -7,6 +7,7 @@ pub enum Error {
     Signature(usize),
     Range,
     Patch,
+    Cave,
     Os(io::Error),
 }
 

@@ -227,6 +227,9 @@ impl Session {
                     .iter()
                     .any(|effect| matches!(effect, Effect::Patch(found) if *found == patch)),
             };
+            if !on && matches!(state, Some(Err(_))) {
+                *state = None;
+            }
             if on && state.is_none() {
                 *state = Some(patch.install(&self.process));
             }
