@@ -16,9 +16,10 @@ const ROWS: i32 = 7;
 const STEP: i32 = 44;
 const ITEM: i32 = 28;
 
-const PAGES: [&[usize]; 3] = [&[0, 1, 6, 7, 10], &[2, 5, 8, 9, 11, 13], &[3, 4, 12, 14, 15, 16, 17]];
+const PAGES: [&[usize]; 3] =
+    [&[0, 1, 2, 3, 5, 10, 11], &[8, 9, 13, 6, 7, 17], &[4, 15, 12, 14, 16]];
 const NAMES: [Text; 3] =
-    [Text("Umum", "General"), Text("Tanaman", "Plants"), Text("Zombie", "Zombies")];
+    [Text("Utama", "Main"), Text("Ekstra", "Extra"), Text("Zombie", "Zombies")];
 
 thread_local! {
     static HEADER: Picture = Picture::load(include_bytes!("../../assets/header.jpg"));
