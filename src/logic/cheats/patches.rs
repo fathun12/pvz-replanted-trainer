@@ -18,7 +18,7 @@ pub enum Patch {
     RapidFire,
 }
 
-pub const FIRE_RATES: [i32; 4] = [2, 4, 7, 10];
+pub const FIRE_RATES: [i32; 5] = [3, 5, 7, 9, 15];
 
 pub const INSTANT: f32 = 1_000_000.0;
 pub const DAMAGES: [f32; 6] = [INSTANT, 1.5, 2.0, 3.0, 4.0, 5.0];
@@ -72,7 +72,8 @@ impl Patch {
                 Hook::multiply_sun(process, find::ADD_SUN).map(|hook| vec![hook])
             }
             Self::RapidFire => {
-                Hook::rapid_fire(process, find::UPDATE_SHOOTER).map(|hook| vec![hook])
+                Hook::rapid_fire(process, find::SHOOTER_CALL, find::SHOOTING_CALL)
+                    .map(|hook| vec![hook])
             }
             Self::AutoCollect => {
                 Hook::auto_collect(process, find::COIN_UPDATE, find::COIN_COLLECT)

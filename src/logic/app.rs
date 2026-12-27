@@ -216,11 +216,11 @@ impl Session {
             .then(|| amounts[Resource::Sun as usize].multiplier())
             .flatten();
         let rapid = active.iter().any(|effect| matches!(effect, Effect::FastFire));
-        let extra = rapid.then_some(fire - 1);
+        let rounds = rapid.then_some(fire);
         for (state, patch) in self.patches.iter_mut().zip(PATCHES) {
             let on = match patch {
                 Patch::SunMultiplier => boost.is_some(),
-                Patch::RapidFire => extra.is_some(),
+                Patch::RapidFire => rounds.is_some(),
                 Patch::Damage => hit.is_some(),
                 Patch::BowlingKill => hit == Some(cheats::INSTANT),
                 _ => active
@@ -238,7 +238,7 @@ impl Session {
                     Patch::Damage => hit.map(|value| {
                         hooks.iter().try_for_each(|hook| hook.set_factor(&self.process, value))
                     }),
-                    Patch::RapidFire => extra.map(|value| {
+                    Patch::RapidFire => rounds.map(|value| {
                         hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
                     }),
                     Patch::SunMultiplier => boost.map(|value| {

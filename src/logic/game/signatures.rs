@@ -21,8 +21,10 @@ pub const DIE_WITH_LOOT: &str = "40 53 48 83 EC 20 33 D2 48 8B D9 E8 ?? ?? ?? ??
 pub const MIND_CONTROL: &str = "40 56 48 83 EC 20 80 3D ?? ?? ?? ?? 00 48 8B F1 75 13 \
     48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 01 48 8B 46 10 \
     48 89 5C 24 30 48 89 6C 24 38 48 89 7C 24 40 48 85 C0 0F 84 BB 01 00 00 4C 8B 40 58";
-pub const UPDATE_SHOOTER: &str = "8B 83 A4 00 00 00 FF C8 48 89 7C 24 40 89 83 A4 00 00 00 \
-    85 C0 0F 8F 2E 02 00 00";
+pub const SHOOTER_CALL: &str = "83 BB 94 00 00 00 01 75 0A 33 D2 48 8B CB E8 ?? ?? ?? ?? \
+    83 BB 9C 00 00 00 00 0F 8E";
+pub const SHOOTING_CALL: &str = "33 D2 48 8B CB E8 ?? ?? ?? ?? 83 BB A0 00 00 00 00 7E 06 \
+    FF 8B A0 00 00 00";
 pub const ADD_SUN: &str = "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 80 3D ?? ?? ?? ?? 00 \
     41 8B F8 8B F2 48 8B D9 75 13 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 01 \
     48 8B 8B E0 01 00 00";

@@ -135,6 +135,19 @@ fn collect_stub(address: usize) -> Vec<u8> {
     .concat()
 }
 
+fn rapid_stub(shooter: usize, shooting: usize) -> Vec<u8> {
+    [
+        &[0x56, 0x48, 0x83, 0xEC, 0x20, 0x8B, 0x35][..],
+        &((SLOT - 11) as u32).to_le_bytes(),
+        &[0x33, 0xD2, 0x48, 0x8B, 0xCB, 0x48, 0xB8],
+        &(shooter as u64).to_le_bytes(),
+        &[0xFF, 0xD0, 0xFF, 0xCE, 0x7E, 0x13, 0x33, 0xD2, 0x48, 0x8B, 0xCB, 0x48, 0xB8],
+        &(shooting as u64).to_le_bytes(),
+        &[0xFF, 0xD0, 0xEB, 0xD8, 0x48, 0x83, 0xC4, 0x20, 0x5E, 0xC3],
+    ]
+    .concat()
+}
+
 impl Hook {
     pub fn plant_anywhere(process: &Process, signature: &str) -> Result<Self> {
         const ALLOW_INSIDE_GRID: [u8; 14] = [
@@ -355,25 +368,28 @@ impl Hook {
         Ok(hook)
     }
 
-    pub fn rapid_fire(process: &Process, signature: &str) -> Result<Self> {
-        const BOOST: [u8; 95] = [
-            0x83, 0xBB, 0xDC, 0, 0, 0, 0x01, 0x90, 0x7F, 0x0E,
-            0x8B, 0x05, (SLOT - 16) as u8, 0, 0, 0,
-            0x29, 0x83, 0xA4, 0, 0, 0, 0xEB, 0x47,
-            0x83, 0x7B, 0x70, 0x28, 0x74, 0x41,
-            0x83, 0x7B, 0x70, 0x2A, 0x74, 0x3B,
-            0x83, 0x7B, 0x70, 0x2B, 0x74, 0x35,
-            0xB8, 0x02, 0, 0, 0,
-            0x83, 0x7B, 0x70, 0x0A, 0x75, 0x05, 0xB8, 0x10, 0, 0, 0,
-            0x83, 0x7B, 0x70, 0x07, 0x74, 0x0C,
-            0x83, 0x7B, 0x70, 0x1C, 0x74, 0x06,
-            0x83, 0x7B, 0x70, 0x34, 0x75, 0x05, 0xB8, 0x1A, 0, 0, 0,
-            0x39, 0x83, 0xDC, 0, 0, 0, 0x7E, 0x06,
-            0x89, 0x83, 0xDC, 0, 0, 0,
-        ];
-        let hook = Self::prepare(process, signature, &BOOST, 6)?;
-        hook.set_multiplier(process, 0)?;
-        Ok(hook)
+    pub fn rapid_fire(process: &Process, shooter: &str, shooting: &str) -> Result<Self> {
+        const SHOOTER: usize = 14;
+        const SHOOTING: usize = 5;
+        let image = process.image();
+        let find = |signature: &str, at: usize| -> Result<(usize, usize)> {
+            let pattern = Pattern::parse(signature).ok_or(Error::Signature(0))?;
+            let site = scan::unique(&pattern, &image)? + at;
+            let destination = scan::rip_relative(&image, site, 1, JUMP).ok_or(Error::Range)?;
+            Ok((site, process.module.base + destination))
+        };
+        let (site, update_shooter) = find(shooter, SHOOTER)?;
+        let (_, update_shooting) = find(shooting, SHOOTING)?;
+        let cave = process.allocate(SLOT * 2)?;
+        process.write(cave, &rapid_stub(update_shooter, update_shooting))?;
+        let gate = process.gate(&absolute(cave))?;
+        let target = process.module.base + site;
+        Ok(Self {
+            target,
+            original: image[site..site + JUMP].to_vec(),
+            patch: branch(0xE8, target, gate)?.to_vec(),
+            slot: cave + SLOT,
+        })
     }
 
     pub fn set_multiplier(&self, process: &Process, value: i32) -> Result<()> {
