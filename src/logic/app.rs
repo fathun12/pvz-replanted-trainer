@@ -312,8 +312,13 @@ impl Drop for Session {
         let patches = self.patches.iter().flatten().flatten().flatten();
         let hooks = self.board.iter().chain(self.scale.iter()).chain(self.mouse.iter());
         let hooks = hooks.chain(self.store.iter());
+        let mut restored = true;
         for hook in hooks.chain(patches) {
-            let _ = hook.set(&self.process, false);
+            restored &= hook.set(&self.process, false).is_ok();
+        }
+        if restored {
+            thread::sleep(Duration::from_millis(100));
+            self.process.release_gates();
         }
     }
 }

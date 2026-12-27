@@ -5,7 +5,7 @@ mod module;
 use super::error::Result;
 use handle::Handle;
 pub use module::Module;
-use std::cell::Cell;
+use std::cell::{Cell, OnceCell, RefCell};
 use windows_sys::Win32::Foundation::STILL_ACTIVE;
 use windows_sys::Win32::System::Threading::*;
 
@@ -13,6 +13,8 @@ pub struct Process {
     handle: Handle,
     pub module: Module,
     arena: Cell<(usize, usize)>,
+    spots: OnceCell<Vec<usize>>,
+    gates: RefCell<Vec<usize>>,
 }
 
 impl Process {
@@ -25,7 +27,13 @@ impl Process {
             | PROCESS_QUERY_INFORMATION
             | PROCESS_QUERY_LIMITED_INFORMATION;
         let handle = Handle::new(unsafe { OpenProcess(access, 0, id) })?;
-        Ok(Self { handle, module, arena: Cell::default() })
+        Ok(Self {
+            handle,
+            module,
+            arena: Cell::default(),
+            spots: OnceCell::new(),
+            gates: RefCell::default(),
+        })
     }
 
     pub fn is_alive(&self) -> bool {

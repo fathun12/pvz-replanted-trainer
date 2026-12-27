@@ -6,6 +6,7 @@ use windows_sys::Win32::System::Memory::*;
 const CHUNK: usize = 0x10000;
 const ARENA: usize = 0x10000;
 const PADDING: u8 = 0xCC;
+const GATE: usize = 14;
 
 impl Process {
     pub fn read_into(&self, address: usize, buffer: &mut [u8]) -> Result<()> {
@@ -66,20 +67,36 @@ impl Process {
         Ok(next)
     }
 
-    pub fn gate(&self, code: &[u8]) -> Result<usize> {
-        let mut run = 0;
-        for (index, byte) in self.image().into_iter().enumerate() {
-            run = if byte == PADDING { run + 1 } else { 0 };
-            if run <= code.len() {
-                continue;
-            }
-            let address = self.module.base + index + 1 - code.len();
-            if self.executable(address) {
+    pub fn gate(&self, code: &[u8; GATE]) -> Result<usize> {
+        for &address in self.spots.get_or_init(|| self.paddings()) {
+            let free = self
+                .read::<{ GATE + 1 }>(address - 1)
+                .is_ok_and(|bytes| bytes == [PADDING; GATE + 1]);
+            if free && self.executable(address) {
                 self.write(address, code)?;
+                self.gates.borrow_mut().push(address);
                 return Ok(address);
             }
         }
         Err(Error::Cave)
+    }
+
+    pub fn release_gates(&self) {
+        for address in self.gates.take() {
+            let _ = self.write(address, &[PADDING; GATE]);
+        }
+    }
+
+    fn paddings(&self) -> Vec<usize> {
+        let mut run = 0;
+        let mut found = Vec::new();
+        for (index, byte) in self.image().into_iter().enumerate() {
+            run = if byte == PADDING { run + 1 } else { 0 };
+            if run == GATE + 1 {
+                found.push(self.module.base + index + 1 - GATE);
+            }
+        }
+        found
     }
 
     fn executable(&self, address: usize) -> bool {
