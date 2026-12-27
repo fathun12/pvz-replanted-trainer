@@ -275,6 +275,12 @@ pub fn draw(
         }
         canvas.text(Area::new(24, area.y, 44, area.h), feature.key, Font::Small, theme.muted, false);
         let name = feature.name.get(lang);
+        if let Some(reason) = app.fault(index) {
+            canvas.text(Area::new(68, area.y + 3, 160, 20), name, Font::Body, theme.muted, false);
+            let note = Area::new(68, area.y + 23, 160, 16);
+            canvas.text(note, reason, Font::Small, theme.accent, false);
+            continue;
+        }
         canvas.text(Area::new(68, area.y, 160, area.h), name, Font::Body, theme.text, false);
 
         if feature.effect.is_some_and(Effect::is_action) {

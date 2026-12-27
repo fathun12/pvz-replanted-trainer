@@ -34,14 +34,16 @@ impl Process {
         })
     }
 
-    pub fn image(&self) -> Vec<u8> {
-        let mut image = vec![0; self.module.size];
-        for (index, chunk) in image.chunks_mut(CHUNK).enumerate() {
-            if self.read_into(self.module.base + index * CHUNK, chunk).is_err() {
-                chunk.fill(0);
+    pub fn image(&self) -> &[u8] {
+        self.image.get_or_init(|| {
+            let mut image = vec![0; self.module.size];
+            for (index, chunk) in image.chunks_mut(CHUNK).enumerate() {
+                if self.read_into(self.module.base + index * CHUNK, chunk).is_err() {
+                    chunk.fill(0);
+                }
             }
-        }
-        image
+            image
+        })
     }
 
     pub fn allocate(&self, size: usize) -> Result<usize> {
@@ -90,8 +92,8 @@ impl Process {
     fn paddings(&self) -> Vec<usize> {
         let mut run = 0;
         let mut found = Vec::new();
-        for (index, byte) in self.image().into_iter().enumerate() {
-            run = if byte == PADDING { run + 1 } else { 0 };
+        for (index, byte) in self.image().iter().enumerate() {
+            run = if *byte == PADDING { run + 1 } else { 0 };
             if run == GATE + 1 {
                 found.push(self.module.base + index + 1 - GATE);
             }

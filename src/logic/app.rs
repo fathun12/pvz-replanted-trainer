@@ -2,7 +2,7 @@ use super::cheats::{
     self, Amount, CATALOG, Effect, Hook, Lang, MODES, MULTIPLIERS, Mode, PATCHES, Patch,
     RESOURCES, Resource, Text,
 };
-use super::error::Result;
+use super::error::{Error, Result};
 use super::game::{MODULE_NAME, PROCESS_NAME, signatures};
 use super::process::Process;
 use std::thread;
@@ -16,10 +16,19 @@ pub enum WinState {
     Waiting,
 }
 
+fn explain(error: &Error) -> Text {
+    match error {
+        Error::Signature(0) => Text("Kode game berubah", "Game code changed"),
+        Error::Signature(_) => Text("Signature ganda", "Ambiguous signature"),
+        Error::Patch | Error::Cave => Text("Restart game", "Restart the game"),
+        _ => Text("Gagal dipasang", "Failed to install"),
+    }
+}
+
 struct Session {
     process: Process,
     board: Result<Hook>,
-    patches: [Option<Result<Vec<Hook>>>; PATCHES.len()],
+    patches: [Result<Vec<Hook>>; PATCHES.len()],
     scale: Result<Hook>,
     factor: f32,
     fade: Result<usize>,
@@ -39,7 +48,7 @@ struct Session {
 
 impl Session {
     fn attach() -> Option<Self> {
-        let process = Process::attach(PROCESS_NAME, MODULE_NAME).ok()?;
+        let mut process = Process::attach(PROCESS_NAME, MODULE_NAME).ok()?;
         let setter = cheats::setter(&process);
         let fade = cheats::fade_out(&process);
         let spawner = cheats::spawner_address(&process);
@@ -59,7 +68,8 @@ impl Session {
         let mouse = Hook::capture_mouse(&process, signatures::MOUSE_MOVE);
         let store =
             Hook::capture_store(&process, signatures::STORE_TICK, signatures::SET_COINS);
-        let patches = Default::default();
+        let patches = PATCHES.map(|patch| patch.install(&process));
+        process.forget_image();
         let (held, pressed) = (None, false);
         let middle = false;
         Some(Self {
@@ -82,6 +92,30 @@ impl Session {
             store,
             beat: 0,
         })
+    }
+
+    fn fault(&self, effect: Effect) -> Option<&Error> {
+        let patch = |wanted: Patch| {
+            PATCHES
+                .iter()
+                .position(|&found| found == wanted)
+                .and_then(|index| self.patches[index].as_ref().err())
+        };
+        let own = match effect {
+            Effect::Patch(wanted) => patch(wanted),
+            Effect::Damage => patch(Patch::Damage),
+            Effect::FastFire => patch(Patch::RapidFire),
+            Effect::GameSpeed => self.scale.as_ref().err(),
+            Effect::DragPlant => self.mouse.as_ref().err(),
+            Effect::SpawnZombie => self.mouse.as_ref().err().or(self.spawner.as_ref().err()),
+            Effect::KillZombies => self.kill.as_ref().err(),
+            Effect::Hypnotize => self.charm.as_ref().err(),
+            Effect::RefillMowers => {
+                self.die_mower.as_ref().err().or(self.init_mowers.as_ref().err())
+            }
+            _ => None,
+        };
+        self.board.as_ref().err().or(own)
     }
 
     fn act(&mut self, effect: Effect) {
@@ -176,7 +210,7 @@ impl Session {
     ) -> String {
         let slot = match &self.board {
             Ok(hook) => hook.slot(),
-            Err(error) => return format!("{error:?}"),
+            Err(error) => return explain(error).get(lang).into(),
         };
         let active: Vec<Effect> = CATALOG
             .iter()
@@ -217,7 +251,7 @@ impl Session {
             .flatten();
         let rapid = active.iter().any(|effect| matches!(effect, Effect::FastFire));
         let rounds = rapid.then_some(fire);
-        for (state, patch) in self.patches.iter_mut().zip(PATCHES) {
+        for (state, patch) in self.patches.iter().zip(PATCHES) {
             let on = match patch {
                 Patch::SunMultiplier => boost.is_some(),
                 Patch::RapidFire => rounds.is_some(),
@@ -227,55 +261,52 @@ impl Session {
                     .iter()
                     .any(|effect| matches!(effect, Effect::Patch(found) if *found == patch)),
             };
-            if !on && matches!(state, Some(Err(_))) {
-                *state = None;
-            }
-            if on && state.is_none() {
-                *state = Some(patch.install(&self.process));
-            }
-            if let Some(Ok(hooks)) = &*state {
-                let written = match patch {
-                    Patch::Damage => hit.map(|value| {
-                        hooks.iter().try_for_each(|hook| hook.set_factor(&self.process, value))
-                    }),
-                    Patch::RapidFire => rounds.map(|value| {
-                        hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
-                    }),
-                    Patch::SunMultiplier => boost.map(|value| {
-                        hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
-                    }),
-                    _ => None,
-                };
-                let error = written.and_then(Result::err);
-                failure = failure.or(error.map(|error| format!("{patch:?}: {error:?}")));
-            }
-            let error = match state {
-                Some(Ok(hooks)) => hooks
-                    .iter()
-                    .try_for_each(|hook| hook.set(&self.process, on))
-                    .err()
-                    .map(|error| format!("{patch:?}: {error:?}")),
-                Some(Err(error)) if on => Some(format!("{patch:?}: {error:?}")),
+            let hooks = match state {
+                Ok(hooks) => hooks,
+                Err(error) => {
+                    let reason = on.then(|| format!("{patch:?}: {}", explain(error).get(lang)));
+                    failure = failure.or(reason);
+                    continue;
+                }
+            };
+            let written = match patch {
+                Patch::Damage => hit.map(|value| {
+                    hooks.iter().try_for_each(|hook| hook.set_factor(&self.process, value))
+                }),
+                Patch::RapidFire => rounds.map(|value| {
+                    hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
+                }),
+                Patch::SunMultiplier => boost.map(|value| {
+                    hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
+                }),
                 _ => None,
             };
-            failure = failure.or(error);
+            let error = written.and_then(Result::err);
+            failure = failure.or(error.map(|error| format!("{patch:?}: {error:?}")));
+            let error = hooks.iter().try_for_each(|hook| hook.set(&self.process, on)).err();
+            failure = failure.or(error.map(|error| format!("{patch:?}: {error:?}")));
         }
         let fast = active.iter().any(|effect| matches!(effect, Effect::GameSpeed));
         failure = failure.or(self.set_speed(if fast { factor } else { cheats::NORMAL }, lang));
-        failure = failure.or(self.fade.as_ref().err().map(|error| format!("Win: {error:?}")));
-        failure = failure.or(self.spawner.as_ref().err().map(|error| format!("Spawn: {error:?}")));
-        failure = failure.or(self.mouse.as_ref().err().map(|error| format!("Mouse: {error:?}")));
-        failure = failure.or(self.kill.as_ref().err().map(|error| format!("Kill: {error:?}")));
-        failure = failure.or(self.charm.as_ref().err().map(|error| format!("Charm: {error:?}")));
-        let mowers = self.die_mower.as_ref().err().or(self.init_mowers.as_ref().err());
-        failure = failure.or(mowers.map(|error| format!("Mower: {error:?}")));
+        let fade = self.fade.as_ref().err();
+        failure = failure.or(fade.map(|error| format!("Win: {}", explain(error).get(lang))));
         if !cheats::in_level(&self.process, slot) {
             self.held = None;
         }
         let held = self.held.and_then(|plant| cheats::held_label(&self.process, plant, lang));
-        failure = failure.or(self.store.as_ref().err().map(|error| format!("Coin: {error:?}")));
+        let shop = self.store.as_ref().err();
+        failure = failure.or(shop.map(|error| format!("Coin: {}", explain(error).get(lang))));
+        let broken = CATALOG
+            .iter()
+            .filter(|feature| feature.effect.is_some_and(|effect| self.fault(effect).is_some()))
+            .count();
+        let broken = (broken > 0)
+            .then(|| format!("{broken} {}", Text("fitur rusak", "features broken").get(lang)));
         let store = self.store.as_ref().ok();
-        failure.or(held).unwrap_or_else(|| cheats::readout(&self.process, slot, store))
+        failure
+            .or(held)
+            .or(broken)
+            .unwrap_or_else(|| cheats::readout(&self.process, slot, store))
     }
 
     fn set_speed(&mut self, wanted: f32, lang: Lang) -> Option<String> {
@@ -309,7 +340,7 @@ impl Drop for Session {
             self.set_speed(cheats::NORMAL, Lang::default());
             thread::sleep(Duration::from_millis(100));
         }
-        let patches = self.patches.iter().flatten().flatten().flatten();
+        let patches = self.patches.iter().flatten().flatten();
         let hooks = self.board.iter().chain(self.scale.iter()).chain(self.mouse.iter());
         let hooks = hooks.chain(self.store.iter());
         let mut restored = true;
@@ -336,6 +367,7 @@ pub struct App {
     lang: Lang,
     fire: usize,
     page: usize,
+    faults: [Option<&'static str>; CATALOG.len()],
 }
 
 impl App {
@@ -355,12 +387,21 @@ impl App {
             session.apply(&self.enabled, factor, damage, fire, &mut self.amounts, lang)
         });
         let win = self.session.as_ref().map(Session::win_state).unwrap_or_default();
+        let faults: [Option<&'static str>; CATALOG.len()] = std::array::from_fn(|index| {
+            let error = self.session.as_ref()?.fault(CATALOG[index].effect?)?;
+            Some(explain(error).get(lang))
+        });
+        for (on, fault) in self.enabled.iter_mut().zip(faults) {
+            *on &= fault.is_none();
+        }
         let changed = connected != self.session.is_some()
+            || faults != self.faults
             || detail != self.detail
             || win != self.win
             || waiting != self.amounts.map(|amount| amount.pending);
         self.detail = detail;
         self.win = win;
+        self.faults = faults;
         changed
     }
 
@@ -403,7 +444,14 @@ impl App {
         self.zombie
     }
 
+    pub fn fault(&self, index: usize) -> Option<&'static str> {
+        self.faults.get(index).copied().flatten()
+    }
+
     pub fn toggle(&mut self, index: usize) {
+        if self.fault(index).is_some() {
+            return;
+        }
         match CATALOG.get(index).and_then(|feature| feature.effect) {
             Some(effect) if effect.is_action() => {
                 if let Some(session) = &mut self.session {

@@ -14,6 +14,7 @@ pub struct Process {
     pub module: Module,
     arena: Cell<(usize, usize)>,
     spots: OnceCell<Vec<usize>>,
+    image: OnceCell<Vec<u8>>,
     gates: RefCell<Vec<usize>>,
 }
 
@@ -32,8 +33,13 @@ impl Process {
             module,
             arena: Cell::default(),
             spots: OnceCell::new(),
+            image: OnceCell::new(),
             gates: RefCell::default(),
         })
+    }
+
+    pub fn forget_image(&mut self) {
+        self.image.take();
     }
 
     pub fn is_alive(&self) -> bool {
