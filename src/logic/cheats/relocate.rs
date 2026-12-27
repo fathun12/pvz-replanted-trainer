@@ -56,14 +56,6 @@ impl Plant {
         }
     }
 
-    const fn lift(self) -> i32 {
-        match self.layer() {
-            Layer::Base => 0,
-            Layer::Main => 1,
-            Layer::Shell => 2,
-        }
-    }
-
     const fn width(self) -> i32 {
         if self.kind == COB_CANNON { 2 } else { 1 }
     }
@@ -118,7 +110,7 @@ fn shift(process: &Process, address: usize, distance: i32) {
     }
 }
 
-fn place(process: &Process, lawn: Lawn, plant: Plant, (column, row): (i32, i32)) {
+fn place(process: &Process, lawn: Lawn, plant: Plant, (column, row): (i32, i32), lift: i32) {
     let address = plant.address;
     let _ = process.write(address + at::PLANT_COL, &column.to_le_bytes());
     let _ = process.write(address + at::PLANT_ROW, &row.to_le_bytes());
@@ -127,7 +119,7 @@ fn place(process: &Process, lawn: Lawn, plant: Plant, (column, row): (i32, i32))
     shift(process, address + at::PLANT_Y, height);
     if let Some(order) = number(process, address + at::PLANT_ORDER) {
         let moved = order + (row - plant.row) * ROW_ORDER - (column - plant.column) * WIDTH;
-        let sorted = moved - moved.rem_euclid(ORDER_STEP) + plant.lift();
+        let sorted = moved - moved.rem_euclid(ORDER_STEP) + lift;
         let _ = process.write(address + at::PLANT_ORDER, &sorted.to_le_bytes());
     }
 }
@@ -171,7 +163,6 @@ fn fits(plants: &[Plant], moving: &[Plant], lawn: Lawn, (column, row): (i32, i32
     })
 }
 
-
 pub fn held_label(process: &Process, plant: usize, lang: Lang) -> Option<String> {
     Plant::read(process, plant).map(|Plant { column, row, .. }| match lang {
         Lang::Id => format!("Diangkat: kolom {}, baris {}", column + 1, row + 1),
@@ -211,19 +202,22 @@ pub fn relocate(
     if chosen.covers(target) {
         return None;
     }
-    let moving: Vec<Plant> = plants
-        .iter()
-        .copied()
-        .filter(|plant| {
-            (plant.column, plant.row) == (chosen.column, chosen.row)
-                && (plant.layer() == Layer::Base) == (chosen.layer() == Layer::Base)
-        })
-        .collect();
+    let shell = plants.iter().copied().find(|plant| {
+        chosen.layer() == Layer::Main
+            && plant.layer() == Layer::Shell
+            && (plant.column, plant.row) == (chosen.column, chosen.row)
+    });
+    let covered = |layer| plants.iter().any(|plant| plant.layer() == layer && plant.covers(target));
+    let moving: Vec<Plant> = match shell {
+        Some(shell) if covered(Layer::Main) && !covered(Layer::Shell) => vec![shell],
+        _ => std::iter::once(chosen).chain(shell).collect(),
+    };
     if !fits(&plants, &moving, lawn, target) {
         return Some(chosen.address);
     }
+    let lift = i32::from(chosen.layer() != Layer::Base && covered(Layer::Base));
     for plant in moving {
-        place(process, lawn, plant, target);
+        place(process, lawn, plant, target, lift);
     }
     None
 }
