@@ -4,6 +4,17 @@ A small external trainer for the Steam version of **Plants vs. Zombies: Replante
 
 > Intended for offline, single-player use only. Not compatible with *Plants vs. Zombies GOTY*.
 
+## Screenshots
+
+<p align="center">
+  <img src="assets/preview1.jpg" alt="Trainer next to the game's Steam library page" width="49%">
+  <img src="assets/preview2.jpg" alt="Trainer running alongside a level" width="49%">
+</p>
+
+<p align="center">
+  <img src="assets/preview3.jpg" alt="Trainer window, Main tab" width="360">
+</p>
+
 ## Features
 
 ### Main
@@ -24,7 +35,7 @@ A small external trainer for the Steam version of **Plants vs. Zombies: Replante
 |---|---|---|
 | F9 | Free planting | Plants cost no sun |
 | F10 | Plant anywhere | Ignores placement rules inside the lawn grid |
-| Toggle | Rapid fire | Makes shooting plants fire x2, x4, x7, or x10 faster |
+| Toggle | Rapid fire | Shooting plants attack x3, x5, x7, x9, or x15 as often. Each plant keeps its own shot pattern, such as two peas for Repeater and four for Gatling Pea |
 | F7 | Auto collect | Collects sun and coins automatically |
 | F8 | Remove fog | Clears the fog on foggy levels |
 | Ctrl+4 | Refill mowers | Replaces all lawn mowers with a fresh set |
@@ -47,6 +58,7 @@ A small external trainer for the Steam version of **Plants vs. Zombies: Replante
 - Hotkeys are global. While the trainer is open, F1 to F11 and Ctrl+1 to Ctrl+4 are not passed to other applications.
 - Instant win waits until the game is unpaused before it runs.
 - The trainer reconnects automatically when the game is restarted. Toggles are reset.
+- Closing the trainer normally restores the patched game code, so it can be reopened while the game is running.
 
 ## Requirements
 
