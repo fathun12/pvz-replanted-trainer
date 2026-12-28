@@ -10,6 +10,8 @@ const APP_ZEN_GARDEN: usize = 0x108;
 const BOARD_PLANTS: usize = 0x78;
 const PLANT_POTTED_INDEX: usize = 0x130;
 const PLANT_DEAD: usize = 0x135;
+const PLANT_COUNTER: usize = 0xA4;
+const HARVEST_WAIT: i32 = 200;
 
 fn call(address: usize) -> Vec<u8> {
     [&[0x48, 0xB8][..], &(address as u64).to_le_bytes()].concat()
@@ -50,15 +52,8 @@ pub fn tend_function(process: &Process) -> Result<usize> {
     Ok(cave)
 }
 
-pub fn tend(process: &Process, slot: usize, function: usize) -> Vec<(usize, usize, usize)> {
+fn potted(process: &Process, slot: usize) -> Vec<usize> {
     let Some(board) = pointer(process, slot).filter(|_| in_level(process, slot)) else {
-        return Vec::new();
-    };
-    let Some(garden) = process
-        .follow(slot, &[at::BOARD_APP, APP_ZEN_GARDEN])
-        .ok()
-        .and_then(|field| pointer(process, field))
-    else {
         return Vec::new();
     };
     objects(process, board, BOARD_PLANTS)
@@ -68,6 +63,25 @@ pub fn tend(process: &Process, slot: usize, function: usize) -> Vec<(usize, usiz
                 && number(process, plant + PLANT_POTTED_INDEX)
                     .is_some_and(|index| (0..200).contains(&index))
         })
-        .map(|plant| (function, garden, plant))
         .collect()
+}
+
+pub fn tend(process: &Process, slot: usize, function: usize) -> Vec<(usize, usize, usize)> {
+    let Some(garden) = process
+        .follow(slot, &[at::BOARD_APP, APP_ZEN_GARDEN])
+        .ok()
+        .and_then(|field| pointer(process, field))
+    else {
+        return Vec::new();
+    };
+    potted(process, slot).into_iter().map(|plant| (function, garden, plant)).collect()
+}
+
+pub fn harvest(process: &Process, slot: usize) {
+    for plant in potted(process, slot) {
+        let field = plant + PLANT_COUNTER;
+        if number(process, field).is_some_and(|left| left > HARVEST_WAIT) {
+            let _ = process.write(field, &HARVEST_WAIT.to_le_bytes());
+        }
+    }
 }

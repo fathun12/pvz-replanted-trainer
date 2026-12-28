@@ -48,6 +48,7 @@ pub fn apply(process: &Process, slot: usize, effect: Effect) {
         Effect::FastBelt => conveyor::hurry(process, slot),
         Effect::RevealVases => vases::reveal(process, slot),
         Effect::ZenStock => stock::refill(process, slot),
+        Effect::FastCoins => garden::harvest(process, slot),
         Effect::KillZombies | Effect::Hypnotize | Effect::RefillMowers | Effect::NextWave | Effect::NearWin | Effect::GrowPlants | Effect::ClearLawn | Effect::GrowTree | Effect::UnlockShop | Effect::CareAll => {}
     }
 }

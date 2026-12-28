@@ -59,6 +59,7 @@ pub enum Effect {
     AutoBattle,
     LootRate,
     CareAll,
+    FastCoins,
 }
 
 impl Effect {
@@ -85,7 +86,7 @@ const fn feature(
     Feature { key, name: Text(id, en), effect: Some(effect) }
 }
 
-pub const CATALOG: [Feature; 34] = [
+pub const CATALOG: [Feature; 35] = [
     feature("F1", "Sun", "Sun", Effect::Freeze(Resource::Sun)),
     feature("F2", "Coin", "Coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
@@ -120,4 +121,5 @@ pub const CATALOG: [Feature; 34] = [
     feature("Alt+8", "Stinky tidak tidur", "Stinky stays awake", Effect::Patch(Patch::StinkyAwake)),
     feature("Alt+9", "Kado lebih sering", "More presents", Effect::LootRate),
     feature("Alt+0", "Rawat semua", "Care for all", Effect::CareAll),
+    feature("", "Panen koin cepat", "Fast coins", Effect::FastCoins),
 ];
