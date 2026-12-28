@@ -101,6 +101,8 @@ pub const STINKY_AWAKE: &str = "40 57 48 83 EC 20 80 3D ?? ?? ?? ?? 00 48 8B F9 
     48 2B 98 28 01 00 00 48 81 FB B4 00 00 00";
 
 pub const LOOT_ROLL: &str = "41 0F AF F6 3B FE 0F 8C ?? ?? ?? ?? 8B C5 41 0F AF C6 3B F8 0F 8C";
+pub const SHOT_INIT: &str = "48 89 5C 24 18 55 57 41 57 48 83 EC 20 80 3D ?? ?? ?? ?? 00 \
+    45 8B F9 41 8B F8 8B EA 48 8B D9 75 13";
 
 pub const PLANT_NEED: &str = "40 53 48 83 EC 20 80 3D ?? ?? ?? ?? 00 48 8B D9 75 13 \
     48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 01 48 89 7C 24 30 48 85 DB \

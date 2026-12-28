@@ -122,6 +122,7 @@ impl Session {
             Effect::FastFire => patch(Patch::RapidFire),
             Effect::LootRate => patch(Patch::LootRate),
             Effect::PickSeed => patch(Patch::ConveyorPick),
+            Effect::SwapShot => patch(Patch::SwapShot),
             Effect::GameSpeed => self.scale.as_ref().err(),
             Effect::DragPlant => self.mouse.as_ref().err(),
             Effect::SpawnZombie => self.mouse.as_ref().err().or(self.spawner.as_ref().err()),
@@ -163,6 +164,10 @@ impl Session {
             },
             (Effect::UnlockShop, ..) => {
                 cheats::unlock(process, slot);
+                Vec::new()
+            }
+            (Effect::UnlockModes, ..) => {
+                cheats::open_modes(process, slot);
                 Vec::new()
             }
             (Effect::GrowPlants, ..) => {
@@ -288,6 +293,7 @@ impl Session {
         seed: i32,
         loot: i32,
         rain: i32,
+        shot: i32,
         amounts: &mut [Amount; 2],
         lang: Lang,
     ) -> String {
@@ -342,6 +348,8 @@ impl Session {
         let rounds = rapid.then_some(fire);
         let picked = active.iter().any(|effect| matches!(effect, Effect::PickSeed));
         let card = picked.then_some(seed);
+        let swapped = active.iter().any(|effect| matches!(effect, Effect::SwapShot));
+        let bullet = swapped.then_some(shot);
         let lucky = active.iter().any(|effect| matches!(effect, Effect::LootRate));
         let odds = lucky.then_some(loot);
         let gifts = active
@@ -355,6 +363,7 @@ impl Session {
                 Patch::RapidFire => rounds.is_some(),
                 Patch::ConveyorPick => card.is_some(),
                 Patch::LootRate => odds.is_some(),
+                Patch::SwapShot => bullet.is_some(),
                 Patch::Damage => hit.is_some(),
                 Patch::BowlingKill => hit == Some(cheats::INSTANT),
                 _ => active
@@ -383,6 +392,9 @@ impl Session {
                     hooks.iter().try_for_each(|hook| hook.set_choices(&self.process, kinds))
                 }),
                 Patch::LootRate => odds.map(|value| {
+                    hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
+                }),
+                Patch::SwapShot => bullet.map(|value| {
                     hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
                 }),
                 Patch::SunMultiplier => boost.map(|value| {
@@ -478,6 +490,7 @@ pub struct App {
     seed: usize,
     loot: usize,
     rain: usize,
+    shot: usize,
     page: usize,
     faults: [Option<&'static str>; CATALOG.len()],
 }
@@ -498,6 +511,7 @@ impl Default for App {
             seed: 0,
             loot: 0,
             rain: 0,
+            shot: 0,
             page: 0,
             faults: [None; CATALOG.len()],
         }
@@ -519,9 +533,10 @@ impl App {
         let seed = cheats::SEEDS[self.seed].1;
         let loot = cheats::LOOT_RATES[self.loot];
         let rain = cheats::SUN_RATES[self.rain];
+        let shot = cheats::SHOTS[self.shot].1;
         let waiting = self.amounts.map(|amount| amount.pending);
         let detail = self.session.as_mut().map(|session| {
-            session.apply(&self.enabled, factor, damage, fire, seed, loot, rain, &mut self.amounts, lang)
+            session.apply(&self.enabled, factor, damage, fire, seed, loot, rain, shot, &mut self.amounts, lang)
         });
         let win = self.session.as_ref().map(Session::win_state).unwrap_or_default();
         let faults: [Option<&'static str>; CATALOG.len()] = std::array::from_fn(|index| {
@@ -665,6 +680,16 @@ impl App {
 
     pub fn rain(&self) -> usize {
         self.rain
+    }
+
+    pub fn choose_shot(&mut self, index: usize) {
+        if index < cheats::SHOTS.len() {
+            self.shot = index;
+        }
+    }
+
+    pub fn shot(&self) -> usize {
+        self.shot
     }
 
     pub fn choose_fire(&mut self, index: usize) {

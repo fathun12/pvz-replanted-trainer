@@ -63,6 +63,38 @@ pub fn unlock(process: &Process, slot: usize) {
     }
 }
 
+pub fn open_modes(process: &Process, slot: usize) {
+    const LAST: usize = 70;
+    const ENDLESS: [usize; 7] = [11, 12, 13, 14, 15, 60, 70];
+    let Some(service) = board_service(process, slot) else {
+        return;
+    };
+    if !level(process, service).is_some_and(|held| (1..=50).contains(&held)) {
+        return;
+    }
+    let Some(owner) = profile(process, service) else {
+        return;
+    };
+    let Some(records) = pointer(process, owner + at::PROFILE_RECORDS) else {
+        return;
+    };
+    let length = number(process, records + at::ARRAY_LENGTH).unwrap_or_default().max(0) as usize;
+    let raise = |address: usize, wanted: i32| {
+        if number(process, address).is_some_and(|held| (0..wanted).contains(&held)) {
+            let _ = process.write(address, &wanted.to_le_bytes());
+        }
+    };
+    for mode in (1..=LAST.min(length)).filter(|mode| !ENDLESS.contains(mode)) {
+        let wanted = match mode {
+            1..=5 => 5,
+            6..=10 => 10,
+            _ => 1,
+        };
+        raise(records + at::ARRAY_FIRST + (mode - 1) * size_of::<i32>(), wanted);
+    }
+    raise(owner + at::PROFILE_ADVENTURE, 1);
+}
+
 pub fn refill(process: &Process, slot: usize) {
     let Some(array) = purchases(process, slot) else {
         return;

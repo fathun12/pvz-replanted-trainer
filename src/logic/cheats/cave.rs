@@ -402,6 +402,17 @@ impl Hook {
         Ok(hook)
     }
 
+    pub fn swap_shot(process: &Process, signature: &str) -> Result<Self> {
+        const SWAP: [u8; 31] = [
+            0x83, 0x7C, 0x24, 0x30, 0x09, 0x74, 0x18,
+            0x83, 0x7C, 0x24, 0x30, 0x0B, 0x74, 0x11,
+            0x83, 0x7C, 0x24, 0x30, 0x0D, 0x74, 0x0A,
+            0x8B, 0x05, (SLOT - 27) as u8, 0, 0, 0,
+            0x89, 0x44, 0x24, 0x30,
+        ];
+        Self::prepare(process, signature, &SWAP, JUMP)
+    }
+
     pub fn pick_seed(process: &Process, signature: &str) -> Result<Self> {
         const PICK: [u8; 6] = [0x8B, 0x15, (SLOT - 6) as u8, 0, 0, 0];
         Self::prepare(process, signature, &PICK, JUMP)

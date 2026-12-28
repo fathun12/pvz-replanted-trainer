@@ -21,7 +21,22 @@ pub enum Patch {
     LootRate,
     NewPlants,
     ImmortalMower,
+    SwapShot,
 }
+
+pub const SHOTS: [(Text, i32); 11] = [
+    (Text("Kacang polong", "Pea"), 0),
+    (Text("Polong es", "Snow pea"), 1),
+    (Text("Polong api", "Fireball"), 6),
+    (Text("Kubis", "Cabbage"), 2),
+    (Text("Jagung", "Kernel"), 10),
+    (Text("Mentega", "Butter"), 12),
+    (Text("Melon", "Melon"), 3),
+    (Text("Melon es", "Winter melon"), 5),
+    (Text("Spora", "Puff"), 4),
+    (Text("Bintang", "Star"), 7),
+    (Text("Duri", "Spike"), 8),
+];
 
 pub const SEEDS: [(Text, i32); 15] = [
     (Text("Kacang", "Wall-nut"), 3),
@@ -47,7 +62,8 @@ pub const LOOT_RATES: [i32; 3] = [5, 10, 50];
 pub const INSTANT: f32 = 1_000_000.0;
 pub const DAMAGES: [f32; 6] = [INSTANT, 1.5, 2.0, 3.0, 4.0, 5.0];
 
-pub const PATCHES: [Patch; 14] = [
+pub const PATCHES: [Patch; 15] = [
+    Patch::SwapShot,
     Patch::ImmortalMower,
     Patch::NewPlants,
     Patch::LootRate,
@@ -96,6 +112,9 @@ impl Patch {
                     find::BOWLING_KILL,
                 )?);
                 Ok(hooks)
+            }
+            Self::SwapShot => {
+                Hook::swap_shot(process, find::SHOT_INIT).map(|hook| vec![hook])
             }
             Self::ConveyorPick => {
                 Hook::pick_seed(process, find::ADD_SEED).map(|hook| vec![hook])

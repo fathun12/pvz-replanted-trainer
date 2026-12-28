@@ -61,13 +61,15 @@ pub enum Effect {
     CareAll,
     FastCoins,
     SunRain,
+    SwapShot,
+    UnlockModes,
 }
 
 impl Effect {
     pub const fn is_action(self) -> bool {
         matches!(
             self,
-            Self::KillZombies | Self::Hypnotize | Self::RefillMowers | Self::NextWave | Self::NearWin | Self::GrowPlants | Self::ClearLawn | Self::GrowTree | Self::UnlockShop | Self::CareAll
+            Self::KillZombies | Self::Hypnotize | Self::RefillMowers | Self::NextWave | Self::NearWin | Self::GrowPlants | Self::ClearLawn | Self::GrowTree | Self::UnlockShop | Self::CareAll | Self::UnlockModes
         )
     }
 }
@@ -87,7 +89,7 @@ const fn feature(
     Feature { key, name: Text(id, en), effect: Some(effect) }
 }
 
-pub const CATALOG: [Feature; 38] = [
+pub const CATALOG: [Feature; 40] = [
     feature("F1", "Sun", "Sun", Effect::Freeze(Resource::Sun)),
     feature("F2", "Coin", "Coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
@@ -126,4 +128,6 @@ pub const CATALOG: [Feature; 38] = [
     feature("Ctrl+Shift+3", "Kado tanaman baru", "New plant gifts", Effect::Patch(Patch::NewPlants)),
     feature("Ctrl+Shift+4", "Mower abadi", "Immortal mowers", Effect::Patch(Patch::ImmortalMower)),
     feature("Ctrl+Shift+5", "Sun jatuh lebih sering", "More sun drops", Effect::SunRain),
+    feature("Ctrl+Shift+6", "Ganti peluru", "Swap bullets", Effect::SwapShot),
+    feature("Ctrl+Shift+7", "Buka semua mode", "Unlock all modes", Effect::UnlockModes),
 ];

@@ -4,7 +4,7 @@ use super::titlebar;
 use crate::logic::app::{App, WinState};
 use crate::logic::cheats::{
     CATALOG, DAMAGES, Effect, FACTORS, FIRE_RATES, INSTANT, Lang, MODES, MULTIPLIERS, Mode,
-    LOOT_RATES, RESOURCES, Resource, SEEDS, SUN_RATES, Text, ZOMBIES,
+    LOOT_RATES, RESOURCES, Resource, SEEDS, SHOTS, SUN_RATES, Text, ZOMBIES,
 };
 
 pub const WIDTH: i32 = 420;
@@ -12,15 +12,15 @@ pub const HEIGHT: i32 = TOP + ROWS * STEP + 52;
 
 const BANNER: i32 = 132;
 const TOP: i32 = BANNER + 46;
-const ROWS: i32 = 9;
+const ROWS: i32 = 10;
 const STEP: i32 = 44;
 const ITEM: i32 = 28;
 
 const PAGES: [&[usize]; 5] = [
     &[0, 1, 2, 3, 5, 10, 11, 26, 36],
-    &[8, 9, 13, 6, 7, 17, 20, 21, 37],
+    &[8, 9, 13, 6, 7, 17, 20, 21, 37, 38],
     &[4, 15, 12, 14, 16, 18, 19, 30],
-    &[22, 23, 29],
+    &[22, 23, 29, 39],
     &[24, 25, 27, 28, 31, 32, 33, 34, 35],
 ];
 const NAMES: [Text; 5] = [
@@ -47,9 +47,11 @@ pub enum Menu {
     Seed,
     Loot,
     Rain,
+    Shot,
 }
 
-const PICKERS: [Menu; 10] = [
+const PICKERS: [Menu; 11] = [
+    Menu::Shot,
     Menu::Rain,
     Menu::Loot,
     Menu::Seed,
@@ -86,6 +88,7 @@ impl Menu {
             Self::Seed => (SEEDS.len(), 3, 100, 100),
             Self::Loot => (LOOT_RATES.len(), 1, 60, 60),
             Self::Rain => (SUN_RATES.len(), 1, 60, 60),
+            Self::Shot => (SHOTS.len(), 1, 100, 100),
             Self::Zombie => (ZOMBIES.len(), 3, 110, 100),
         }
     }
@@ -107,6 +110,7 @@ impl Menu {
             Self::Seed => SEEDS[index].0.get(lang).into(),
             Self::Loot => format!("×{}", LOOT_RATES[index]),
             Self::Rain => format!("×{}", SUN_RATES[index]),
+            Self::Shot => SHOTS[index].0.get(lang).into(),
             Self::Zombie => ZOMBIES[index].0.get(lang).into(),
         }
     }
@@ -128,6 +132,7 @@ impl Menu {
             Self::Seed => app.seed(),
             Self::Loot => app.loot(),
             Self::Rain => app.rain(),
+            Self::Shot => app.shot(),
         }
     }
 
@@ -142,6 +147,7 @@ impl Menu {
                 | (Self::Seed, Some(Effect::PickSeed))
                 | (Self::Loot, Some(Effect::LootRate))
                 | (Self::Rain, Some(Effect::SunRain))
+                | (Self::Shot, Some(Effect::SwapShot))
                 | (Self::Multiplier, Some(Effect::Freeze(Resource::Sun))) => true,
                 (Self::Amount(wanted), Some(Effect::Freeze(found))) => wanted == found,
                 _ => false,
