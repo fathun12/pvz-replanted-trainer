@@ -20,6 +20,7 @@ pub enum Patch {
     StinkyAwake,
     LootRate,
     NewPlants,
+    ImmortalMower,
 }
 
 pub const SEEDS: [(Text, i32); 15] = [
@@ -46,7 +47,8 @@ pub const LOOT_RATES: [i32; 3] = [5, 10, 50];
 pub const INSTANT: f32 = 1_000_000.0;
 pub const DAMAGES: [f32; 6] = [INSTANT, 1.5, 2.0, 3.0, 4.0, 5.0];
 
-pub const PATCHES: [Patch; 13] = [
+pub const PATCHES: [Patch; 14] = [
+    Patch::ImmortalMower,
     Patch::NewPlants,
     Patch::LootRate,
     Patch::StinkyAwake,
@@ -97,6 +99,10 @@ impl Patch {
             }
             Self::ConveyorPick => {
                 Hook::pick_seed(process, find::ADD_SEED).map(|hook| vec![hook])
+            }
+            Self::ImmortalMower => {
+                Hook::keep_mower(process, find::MOWER_EXIT, find::MOWER_SETUP)
+                    .map(|hook| vec![hook])
             }
             Self::NewPlants => {
                 Hook::pick_plant(process, find::PICK_PLANT, &collection::all())

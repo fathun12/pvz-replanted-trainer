@@ -86,7 +86,7 @@ const fn feature(
     Feature { key, name: Text(id, en), effect: Some(effect) }
 }
 
-pub const CATALOG: [Feature; 36] = [
+pub const CATALOG: [Feature; 37] = [
     feature("F1", "Sun", "Sun", Effect::Freeze(Resource::Sun)),
     feature("F2", "Coin", "Coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
@@ -123,4 +123,5 @@ pub const CATALOG: [Feature; 36] = [
     feature("Alt+0", "Rawat semua", "Care for all", Effect::CareAll),
     feature("", "Panen koin cepat", "Fast coins", Effect::FastCoins),
     feature("", "Kado tanaman baru", "New plant gifts", Effect::Patch(Patch::NewPlants)),
+    feature("", "Mower abadi", "Immortal mowers", Effect::Patch(Patch::ImmortalMower)),
 ];

@@ -135,6 +135,24 @@ fn collect_stub(address: usize) -> Vec<u8> {
     .concat()
 }
 
+fn mower_stub(height: usize, x: &[u8], offset: &[u8]) -> Vec<u8> {
+    [
+        &[0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0x4B, 0x18, 0xB8][..],
+        x,
+        &[0x66, 0x0F, 0x6E, 0xC8, 0x44, 0x8B, 0x43, 0x34, 0x45, 0x33, 0xC9, 0x48, 0xB8],
+        &(height as u64).to_le_bytes(),
+        &[0xFF, 0xD0, 0xB8],
+        offset,
+        &[0x66, 0x0F, 0x6E, 0xC8, 0xF3, 0x0F, 0x58, 0xC1, 0xF3, 0x0F, 0x11, 0x43, 0x24],
+        &[0xC7, 0x83, 0x80, 0, 0, 0, 0, 0, 0, 0],
+        &[0xC7, 0x83, 0x88, 0, 0, 0, 0, 0, 0, 0],
+        &[0xC7, 0x83, 0x94, 0, 0, 0, 0, 0, 0, 0],
+        &[0xC7, 0x83, 0x98, 0, 0, 0, 0, 0, 0, 0],
+        &[0x48, 0x83, 0xC4, 0x28, 0xC3],
+    ]
+    .concat()
+}
+
 fn rapid_stub(shooter: usize, shooting: usize) -> Vec<u8> {
     [
         &[0x56, 0x48, 0x83, 0xEC, 0x20, 0x8B, 0x35][..],
@@ -396,6 +414,35 @@ impl Hook {
         let bytes: Vec<u8> = kinds.iter().flat_map(|kind| kind.to_le_bytes()).collect();
         process.write(self.slot + 8, &bytes)?;
         process.write(self.slot + 4, &(kinds.len() as i32).to_le_bytes())
+    }
+
+    pub fn keep_mower(process: &Process, exit: &str, setup: &str) -> Result<Self> {
+        const DIE_CALL: usize = 19;
+        const HEIGHT_CALL: usize = 14;
+        const OFFSET_LOAD: usize = 28;
+        let image = process.image();
+        let find = |signature: &str| -> Result<usize> {
+            let pattern = Pattern::parse(signature).ok_or(Error::Signature(0))?;
+            Ok(scan::unique(&pattern, &image)?)
+        };
+        let site = find(exit)? + DIE_CALL;
+        let start = find(setup)?;
+        let relative = |at: usize, skip: usize, length: usize| {
+            scan::rip_relative(&image, at, skip, length).ok_or(Error::Range)
+        };
+        let height = process.module.base + relative(start + HEIGHT_CALL, 1, JUMP)?;
+        let x = relative(start, 4, 8)?;
+        let offset = relative(start + OFFSET_LOAD, 4, 8)?;
+        let cave = process.allocate(SLOT)?;
+        process.write(cave, &mower_stub(height, &image[x..x + 4], &image[offset..offset + 4]))?;
+        let gate = process.gate(&absolute(cave))?;
+        let target = process.module.base + site;
+        Ok(Self {
+            target,
+            original: image[site..site + JUMP].to_vec(),
+            patch: branch(0xE8, target, gate)?.to_vec(),
+            slot: 0,
+        })
     }
 
     pub fn multiply_loot(process: &Process, signature: &str) -> Result<Self> {
