@@ -17,6 +17,8 @@ pub enum Patch {
     SunMultiplier,
     RapidFire,
     ConveyorPick,
+    StinkyAwake,
+    LootRate,
 }
 
 pub const SEEDS: [(Text, i32); 15] = [
@@ -38,11 +40,14 @@ pub const SEEDS: [(Text, i32); 15] = [
 ];
 
 pub const FIRE_RATES: [i32; 5] = [3, 5, 7, 9, 15];
+pub const LOOT_RATES: [i32; 3] = [5, 10, 50];
 
 pub const INSTANT: f32 = 1_000_000.0;
 pub const DAMAGES: [f32; 6] = [INSTANT, 1.5, 2.0, 3.0, 4.0, 5.0];
 
-pub const PATCHES: [Patch; 10] = [
+pub const PATCHES: [Patch; 12] = [
+    Patch::LootRate,
+    Patch::StinkyAwake,
     Patch::ConveyorPick,
     Patch::RapidFire,
     Patch::SunMultiplier,
@@ -91,6 +96,9 @@ impl Patch {
             Self::ConveyorPick => {
                 Hook::pick_seed(process, find::ADD_SEED).map(|hook| vec![hook])
             }
+            Self::LootRate => {
+                Hook::multiply_loot(process, find::LOOT_ROLL).map(|hook| vec![hook])
+            }
             Self::SunMultiplier => {
                 Hook::multiply_sun(process, find::ADD_SUN).map(|hook| vec![hook])
             }
@@ -112,6 +120,10 @@ impl Patch {
                 .collect(),
             Self::PlantAnywhere => {
                 Hook::plant_anywhere(process, find::CAN_PLANT).map(|hook| vec![hook])
+            }
+            Self::StinkyAwake => {
+                Hook::overwrite(process, find::STINKY_AWAKE, 0, &[0xB0, 0x01, 0xC3])
+                    .map(|hook| vec![hook])
             }
         }
     }

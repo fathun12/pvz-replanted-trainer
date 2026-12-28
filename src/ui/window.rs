@@ -2,7 +2,7 @@ use super::canvas::{self, Canvas};
 use super::controls::{self, HEIGHT, Target, WIDTH};
 use super::{settings, theme, titlebar};
 use crate::logic::app::App;
-use crate::logic::cheats::{CATALOG, Effect, Resource};
+use crate::logic::cheats::{CATALOG, Effect, Patch, Resource};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -103,6 +103,9 @@ pub fn run() {
                     Some(Effect::GrowTree) => (MOD_ALT, u16::from(b'4')),
                     Some(Effect::UnlockShop) => (MOD_ALT, u16::from(b'5')),
                     Some(Effect::ImmuneZombies) => (MOD_ALT, u16::from(b'6')),
+                    Some(Effect::AutoBattle) => (MOD_ALT, u16::from(b'7')),
+                    Some(Effect::Patch(Patch::StinkyAwake)) => (MOD_ALT, u16::from(b'8')),
+                    Some(Effect::LootRate) => (MOD_ALT, u16::from(b'9')),
                     _ => (0, key),
                 };
                 RegisterHotKey(window, id as i32, MOD_NOREPEAT | modifier, key.into());
@@ -210,6 +213,7 @@ fn click(window: HWND, target: Option<Target>) {
             Some(controls::Menu::Multiplier) => view.app.choose_multiplier(index),
             Some(controls::Menu::FireRate) => view.app.choose_fire(index),
             Some(controls::Menu::Seed) => view.app.choose_seed(index),
+            Some(controls::Menu::Loot) => view.app.choose_loot(index),
             _ => view.app.choose(index),
         }),
         Some(Target::Tab(page)) => VIEW.with_borrow_mut(|view| view.app.set_page(page)),

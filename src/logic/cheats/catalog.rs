@@ -56,6 +56,8 @@ pub enum Effect {
     GrowTree,
     UnlockShop,
     ImmuneZombies,
+    AutoBattle,
+    LootRate,
 }
 
 impl Effect {
@@ -82,7 +84,7 @@ const fn feature(
     Feature { key, name: Text(id, en), effect: Some(effect) }
 }
 
-pub const CATALOG: [Feature; 30] = [
+pub const CATALOG: [Feature; 33] = [
     feature("F1", "Sun", "Sun", Effect::Freeze(Resource::Sun)),
     feature("F2", "Coin", "Coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
@@ -113,4 +115,7 @@ pub const CATALOG: [Feature; 30] = [
     feature("Alt+4", "Tumbuhkan pohon", "Grow tree", Effect::GrowTree),
     feature("Alt+5", "Buka isi toko", "Unlock shop", Effect::UnlockShop),
     feature("Alt+6", "Zombie kebal", "Invincible zombies", Effect::ImmuneZombies),
+    feature("Alt+7", "Menang otomatis", "Auto battle", Effect::AutoBattle),
+    feature("Alt+8", "Stinky tidak tidur", "Stinky stays awake", Effect::Patch(Patch::StinkyAwake)),
+    feature("Alt+9", "Kado lebih sering", "More presents", Effect::LootRate),
 ];

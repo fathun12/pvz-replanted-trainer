@@ -22,7 +22,7 @@ pub use cave::Hook;
 pub use freeze::{Amount, MODES, MULTIPLIERS, Mode, RESOURCES, Resource};
 pub use freeze::{in_level, is_running, readout};
 pub use freeze::{write_coins, write_sun};
-pub use patches::{DAMAGES, FIRE_RATES, INSTANT, PATCHES, Patch, SEEDS};
+pub use patches::{DAMAGES, FIRE_RATES, INSTANT, LOOT_RATES, PATCHES, Patch, SEEDS};
 pub use relocate::{held_label, relocate};
 pub use score::near_win;
 pub use stock::{grow, grow_tree, unlock};
@@ -38,10 +38,11 @@ pub fn apply(process: &Process, slot: usize, effect: Effect) {
     match effect {
         Effect::NoCooldown => cooldown::clear(process, slot),
         Effect::Patch(_) | Effect::GameSpeed | Effect::DragPlant => {}
-        Effect::SpawnZombie | Effect::Damage | Effect::Freeze(_) | Effect::FastFire | Effect::PickSeed | Effect::ImmuneZombies => {}
+        Effect::SpawnZombie | Effect::Damage | Effect::Freeze(_) | Effect::FastFire | Effect::PickSeed | Effect::ImmuneZombies | Effect::LootRate => {}
         Effect::FreezeZombies => zombies::stall(process, slot),
         Effect::SlowZombies => zombies::slow(process, slot),
         Effect::HoldWaves => waves::hold(process, slot),
+        Effect::AutoBattle => waves::advance(process, slot),
         Effect::FastBelt => conveyor::hurry(process, slot),
         Effect::RevealVases => vases::reveal(process, slot),
         Effect::ZenStock => stock::refill(process, slot),

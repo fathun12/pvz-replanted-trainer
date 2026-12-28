@@ -4,7 +4,7 @@ use super::titlebar;
 use crate::logic::app::{App, WinState};
 use crate::logic::cheats::{
     CATALOG, DAMAGES, Effect, FACTORS, FIRE_RATES, INSTANT, Lang, MODES, MULTIPLIERS, Mode,
-    RESOURCES, Resource, SEEDS, Text, ZOMBIES,
+    LOOT_RATES, RESOURCES, Resource, SEEDS, Text, ZOMBIES,
 };
 
 pub const WIDTH: i32 = 420;
@@ -19,9 +19,9 @@ const ITEM: i32 = 28;
 const PAGES: [&[usize]; 5] = [
     &[0, 1, 2, 3, 5, 10, 11, 26],
     &[8, 9, 13, 6, 7, 17, 20, 21],
-    &[4, 15, 12, 14, 16, 18, 19],
+    &[4, 15, 12, 14, 16, 18, 19, 30],
     &[22, 23, 29],
-    &[24, 25, 27, 28],
+    &[24, 25, 27, 28, 31, 32],
 ];
 const NAMES: [Text; 5] = [
     Text("Utama", "Main"),
@@ -45,9 +45,11 @@ pub enum Menu {
     Multiplier,
     FireRate,
     Seed,
+    Loot,
 }
 
-const PICKERS: [Menu; 8] = [
+const PICKERS: [Menu; 9] = [
+    Menu::Loot,
     Menu::Seed,
     Menu::FireRate,
     Menu::Multiplier,
@@ -80,6 +82,7 @@ impl Menu {
             Self::Multiplier => (MULTIPLIERS.len(), 1, 60, 60),
             Self::FireRate => (FIRE_RATES.len(), 1, 60, 60),
             Self::Seed => (SEEDS.len(), 3, 100, 100),
+            Self::Loot => (LOOT_RATES.len(), 1, 60, 60),
             Self::Zombie => (ZOMBIES.len(), 3, 110, 100),
         }
     }
@@ -99,6 +102,7 @@ impl Menu {
             Self::Multiplier => format!("×{}", MULTIPLIERS[index]),
             Self::FireRate => format!("×{}", FIRE_RATES[index]),
             Self::Seed => SEEDS[index].0.get(lang).into(),
+            Self::Loot => format!("×{}", LOOT_RATES[index]),
             Self::Zombie => ZOMBIES[index].0.get(lang).into(),
         }
     }
@@ -118,6 +122,7 @@ impl Menu {
             Self::Multiplier => app.amount(Resource::Sun).times,
             Self::FireRate => app.fire(),
             Self::Seed => app.seed(),
+            Self::Loot => app.loot(),
         }
     }
 
@@ -130,6 +135,7 @@ impl Menu {
                 | (Self::Damage, Some(Effect::Damage))
                 | (Self::FireRate, Some(Effect::FastFire))
                 | (Self::Seed, Some(Effect::PickSeed))
+                | (Self::Loot, Some(Effect::LootRate))
                 | (Self::Multiplier, Some(Effect::Freeze(Resource::Sun))) => true,
                 (Self::Amount(wanted), Some(Effect::Freeze(found))) => wanted == found,
                 _ => false,

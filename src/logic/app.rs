@@ -46,6 +46,7 @@ struct Session {
     middle: bool,
     store: Result<Hook>,
     beat: i32,
+    auto: bool,
 }
 
 impl Session {
@@ -97,6 +98,7 @@ impl Session {
             middle,
             store,
             beat: 0,
+            auto: false,
         })
     }
 
@@ -111,11 +113,12 @@ impl Session {
             Effect::Patch(wanted) => patch(wanted),
             Effect::Damage | Effect::ImmuneZombies => patch(Patch::Damage),
             Effect::FastFire => patch(Patch::RapidFire),
+            Effect::LootRate => patch(Patch::LootRate),
             Effect::PickSeed => patch(Patch::ConveyorPick),
             Effect::GameSpeed => self.scale.as_ref().err(),
             Effect::DragPlant => self.mouse.as_ref().err(),
             Effect::SpawnZombie => self.mouse.as_ref().err().or(self.spawner.as_ref().err()),
-            Effect::KillZombies => self.kill.as_ref().err(),
+            Effect::KillZombies | Effect::AutoBattle => self.kill.as_ref().err(),
             Effect::ClearLawn => self.grid_die.as_ref().err(),
             Effect::GrowTree => self.tree_grow.as_ref().err(),
             Effect::Hypnotize => self.charm.as_ref().err(),
@@ -129,11 +132,8 @@ impl Session {
 
     fn act(&mut self, effect: Effect) {
         let Ok(board) = &self.board else { return };
-        if !self.orders.is_empty() {
-            return;
-        }
         let (process, slot) = (&self.process, board.slot());
-        self.orders = match (effect, &self.kill, &self.charm) {
+        let fresh = match (effect, &self.kill, &self.charm) {
             (Effect::KillZombies, Ok(kill), _) => {
                 cheats::targets(process, slot, *kill, &cheats::BOSS)
             }
@@ -170,10 +170,20 @@ impl Session {
             },
             _ => Vec::new(),
         };
+        let queued = fresh.iter().any(|new| self.orders.iter().any(|old| old.0 == new.0));
+        if !queued {
+            self.orders.extend(fresh);
+        }
     }
 
     fn work(&mut self) {
         let Ok(board) = &self.board else { return };
+        if let Ok(kill) = &self.kill
+            && self.auto
+            && self.orders.is_empty()
+        {
+            self.orders = cheats::targets(&self.process, board.slot(), *kill, &cheats::BOSS);
+        }
         if !cheats::in_level(&self.process, board.slot()) {
             self.orders.clear();
         } else if cheats::is_running(&self.process, board.slot())
@@ -239,6 +249,7 @@ impl Session {
         damage: f32,
         fire: i32,
         seed: i32,
+        loot: i32,
         amounts: &mut [Amount; 2],
         lang: Lang,
     ) -> String {
@@ -254,6 +265,7 @@ impl Session {
         for &effect in &active {
             cheats::apply(&self.process, slot, effect);
         }
+        self.auto = active.iter().any(|effect| matches!(effect, Effect::AutoBattle));
         let beat = self
             .store
             .as_ref()
@@ -289,11 +301,14 @@ impl Session {
         let rounds = rapid.then_some(fire);
         let picked = active.iter().any(|effect| matches!(effect, Effect::PickSeed));
         let card = picked.then_some(seed);
+        let lucky = active.iter().any(|effect| matches!(effect, Effect::LootRate));
+        let odds = lucky.then_some(loot);
         for (state, patch) in self.patches.iter().zip(PATCHES) {
             let on = match patch {
                 Patch::SunMultiplier => boost.is_some(),
                 Patch::RapidFire => rounds.is_some(),
                 Patch::ConveyorPick => card.is_some(),
+                Patch::LootRate => odds.is_some(),
                 Patch::Damage => hit.is_some(),
                 Patch::BowlingKill => hit == Some(cheats::INSTANT),
                 _ => active
@@ -318,6 +333,9 @@ impl Session {
                 Patch::ConveyorPick => card.map(|value| {
                     hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
                 }),
+                Patch::LootRate => odds.map(|value| {
+                    hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
+                }),
                 Patch::SunMultiplier => boost.map(|value| {
                     hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
                 }),
@@ -329,6 +347,7 @@ impl Session {
             failure = failure.or(error.map(|error| format!("{patch:?}: {error:?}")));
         }
         let fast = active.iter().any(|effect| matches!(effect, Effect::GameSpeed));
+        let factor = if self.auto { factor.min(2.0) } else { factor };
         failure = failure.or(self.set_speed(if fast { factor } else { cheats::NORMAL }, lang));
         let fade = self.fade.as_ref().err();
         failure = failure.or(fade.map(|error| format!("Win: {}", explain(error).get(lang))));
@@ -396,7 +415,6 @@ impl Drop for Session {
     }
 }
 
-#[derive(Default)]
 pub struct App {
     enabled: [bool; CATALOG.len()],
     choice: usize,
@@ -409,8 +427,30 @@ pub struct App {
     lang: Lang,
     fire: usize,
     seed: usize,
+    loot: usize,
     page: usize,
     faults: [Option<&'static str>; CATALOG.len()],
+}
+
+impl Default for App {
+    fn default() -> Self {
+        Self {
+            enabled: [false; CATALOG.len()],
+            choice: 0,
+            damage: 0,
+            amounts: Default::default(),
+            session: None,
+            detail: None,
+            win: WinState::default(),
+            zombie: 0,
+            lang: Lang::default(),
+            fire: 0,
+            seed: 0,
+            loot: 0,
+            page: 0,
+            faults: [None; CATALOG.len()],
+        }
+    }
 }
 
 impl App {
@@ -426,9 +466,10 @@ impl App {
         let (factor, damage, lang) = (self.factor(), cheats::DAMAGES[self.damage], self.lang);
         let fire = cheats::FIRE_RATES[self.fire];
         let seed = cheats::SEEDS[self.seed].1;
+        let loot = cheats::LOOT_RATES[self.loot];
         let waiting = self.amounts.map(|amount| amount.pending);
         let detail = self.session.as_mut().map(|session| {
-            session.apply(&self.enabled, factor, damage, fire, seed, &mut self.amounts, lang)
+            session.apply(&self.enabled, factor, damage, fire, seed, loot, &mut self.amounts, lang)
         });
         let win = self.session.as_ref().map(Session::win_state).unwrap_or_default();
         let faults: [Option<&'static str>; CATALOG.len()] = std::array::from_fn(|index| {
@@ -552,6 +593,16 @@ impl App {
 
     pub fn seed(&self) -> usize {
         self.seed
+    }
+
+    pub fn choose_loot(&mut self, index: usize) {
+        if index < cheats::LOOT_RATES.len() {
+            self.loot = index;
+        }
+    }
+
+    pub fn loot(&self) -> usize {
+        self.loot
     }
 
     pub fn choose_fire(&mut self, index: usize) {

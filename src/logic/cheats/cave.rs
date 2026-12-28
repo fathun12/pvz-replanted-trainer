@@ -366,6 +366,17 @@ impl Hook {
         Self::prepare(process, signature, &PICK, JUMP)
     }
 
+    pub fn multiply_loot(process: &Process, signature: &str) -> Result<Self> {
+        const MULTIPLY: [u8; 11] = [
+            0x29, 0xF5,
+            0x0F, 0xAF, 0x35, (SLOT - 9) as u8, 0, 0, 0,
+            0x01, 0xF5,
+        ];
+        let hook = Self::prepare(process, signature, &MULTIPLY, 6)?;
+        hook.set_multiplier(process, 1)?;
+        Ok(hook)
+    }
+
     pub fn multiply_sun(process: &Process, signature: &str) -> Result<Self> {
         const MULTIPLY: [u8; 7] = [0x0F, 0xAF, 0x15, (SLOT - 7) as u8, 0, 0, 0];
         let hook = Self::prepare(process, signature, &MULTIPLY, JUMP)?;
