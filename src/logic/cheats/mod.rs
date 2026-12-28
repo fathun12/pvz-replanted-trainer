@@ -22,7 +22,7 @@ use crate::logic::process::Process;
 pub use catalog::{CATALOG, Effect, Lang, Text};
 pub use cave::Hook;
 pub use collection::unowned;
-pub use mowers::roll_in;
+pub use mowers::{mower_filler, settle};
 pub use garden::{tend, tend_function};
 pub use freeze::{Amount, MODES, MULTIPLIERS, Mode, RESOURCES, Resource};
 pub use freeze::{in_level, is_running, readout};

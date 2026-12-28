@@ -45,7 +45,7 @@ struct Session {
     tend: Result<usize>,
     care: Vec<(usize, usize, usize)>,
     orders: Vec<cheats::Order>,
-    rolling: bool,
+    rolling: Option<Vec<usize>>,
     middle: bool,
     store: Result<Hook>,
     beat: i32,
@@ -61,7 +61,7 @@ impl Session {
         let kill = cheats::zombie_function(&process, signatures::DIE_WITH_LOOT);
         let charm = cheats::zombie_function(&process, signatures::MIND_CONTROL);
         let die_mower = cheats::zombie_function(&process, signatures::MOWER_DIE);
-        let init_mowers = cheats::zombie_function(&process, signatures::INIT_MOWERS);
+        let init_mowers = cheats::mower_filler(&process);
         let grid_die = cheats::zombie_function(&process, signatures::GRID_DIE);
         let tree_grow = cheats::zombie_function(&process, signatures::TREE_GROW);
         let tend = cheats::tend_function(&process);
@@ -101,7 +101,7 @@ impl Session {
             tend,
             care: Vec::new(),
             orders: Vec::new(),
-            rolling: false,
+            rolling: None,
             middle,
             store,
             beat: 0,
@@ -177,13 +177,17 @@ impl Session {
                 cheats::advance(process, slot);
                 Vec::new()
             }
-            (Effect::RefillMowers, ..) => match (&self.die_mower, &self.init_mowers) {
-                (Ok(die), Ok(init)) => cheats::refill(process, slot, *die, *init),
+            (Effect::RefillMowers, ..) => match &self.init_mowers {
+                Ok(init) if self.rolling.is_none() => cheats::refill(process, slot, *init)
+                    .map(|(before, order)| {
+                        self.rolling = Some(before);
+                        vec![order]
+                    })
+                    .unwrap_or_default(),
                 _ => Vec::new(),
             },
             _ => Vec::new(),
         };
-        self.rolling |= matches!(effect, Effect::RefillMowers) && !fresh.is_empty();
         let queued = fresh.iter().any(|new| self.orders.iter().any(|old| old.0 == new.0));
         if !queued {
             self.orders.extend(fresh);
@@ -192,13 +196,16 @@ impl Session {
 
     fn work(&mut self) {
         let Ok(board) = &self.board else { return };
-        if let Ok(init) = &self.init_mowers
-            && self.rolling
+        if !cheats::in_level(&self.process, board.slot()) {
+            self.rolling = None;
+        } else if let (Some(before), Ok(die), Ok(init)) =
+            (&self.rolling, &self.die_mower, &self.init_mowers)
             && !self.orders.iter().any(|order| order.0 == *init)
             && board.idle(&self.process)
+            && let Some(extra) = cheats::settle(&self.process, board.slot(), before, *die)
         {
-            cheats::roll_in(&self.process, board.slot());
-            self.rolling = false;
+            self.orders.extend(extra);
+            self.rolling = None;
         }
         if let Ok(kill) = &self.kill
             && self.auto

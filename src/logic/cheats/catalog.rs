@@ -123,5 +123,5 @@ pub const CATALOG: [Feature; 37] = [
     feature("Alt+0", "Rawat semua", "Care for all", Effect::CareAll),
     feature("", "Panen koin cepat", "Fast coins", Effect::FastCoins),
     feature("", "Kado tanaman baru", "New plant gifts", Effect::Patch(Patch::NewPlants)),
-    feature("", "Mower abadi", "Immortal mowers", Effect::Patch(Patch::ImmortalMower)),
+    feature("Ctrl+Shift+4", "Mower abadi", "Immortal mowers", Effect::Patch(Patch::ImmortalMower)),
 ];

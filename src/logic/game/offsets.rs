@@ -63,3 +63,5 @@ pub const PROFILE_POTTED: usize = 0xE8;
 pub const POTTED_SEED: usize = 0x10;
 pub const MOWER_ROLL_COUNTER: usize = 0x80;
 pub const MOWER_STATE: usize = 0x88;
+pub const MOWER_ROW: usize = 0x34;
+pub const BOARD_PLANT_ROW: usize = 0x158;
