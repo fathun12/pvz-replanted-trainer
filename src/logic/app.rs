@@ -42,6 +42,8 @@ struct Session {
     init_mowers: Result<usize>,
     grid_die: Result<usize>,
     tree_grow: Result<usize>,
+    tend: Result<usize>,
+    care: Vec<(usize, usize, usize)>,
     orders: Vec<cheats::Order>,
     middle: bool,
     store: Result<Hook>,
@@ -61,6 +63,7 @@ impl Session {
         let init_mowers = cheats::zombie_function(&process, signatures::INIT_MOWERS);
         let grid_die = cheats::zombie_function(&process, signatures::GRID_DIE);
         let tree_grow = cheats::zombie_function(&process, signatures::TREE_GROW);
+        let tend = cheats::tend_function(&process);
         let board = Hook::capture_rcx(
             &process,
             signatures::BOARD_UPDATE,
@@ -94,6 +97,8 @@ impl Session {
             init_mowers,
             grid_die,
             tree_grow,
+            tend,
+            care: Vec::new(),
             orders: Vec::new(),
             middle,
             store,
@@ -121,6 +126,7 @@ impl Session {
             Effect::KillZombies | Effect::AutoBattle => self.kill.as_ref().err(),
             Effect::ClearLawn => self.grid_die.as_ref().err(),
             Effect::GrowTree => self.tree_grow.as_ref().err(),
+            Effect::CareAll => self.tend.as_ref().err(),
             Effect::Hypnotize => self.charm.as_ref().err(),
             Effect::RefillMowers => {
                 self.die_mower.as_ref().err().or(self.init_mowers.as_ref().err())
@@ -133,6 +139,11 @@ impl Session {
     fn act(&mut self, effect: Effect) {
         let Ok(board) = &self.board else { return };
         let (process, slot) = (&self.process, board.slot());
+        if let (Effect::CareAll, Ok(tend)) = (effect, &self.tend)
+            && self.care.is_empty()
+        {
+            self.care = cheats::tend(process, slot, *tend);
+        }
         let fresh = match (effect, &self.kill, &self.charm) {
             (Effect::KillZombies, Ok(kill), _) => {
                 cheats::targets(process, slot, *kill, &cheats::BOSS)
@@ -192,6 +203,14 @@ impl Session {
                 || board.call(&self.process, function, target).unwrap_or(true))
         {
             self.orders.pop();
+        }
+        if !cheats::in_level(&self.process, board.slot()) {
+            self.care.clear();
+        } else if cheats::is_running(&self.process, board.slot())
+            && let Some(&(function, garden, plant)) = self.care.last()
+            && board.call_with(&self.process, function, garden, plant).unwrap_or(true)
+        {
+            self.care.pop();
         }
     }
 

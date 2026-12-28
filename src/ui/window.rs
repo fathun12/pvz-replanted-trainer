@@ -106,6 +106,7 @@ pub fn run() {
                     Some(Effect::AutoBattle) => (MOD_ALT, u16::from(b'7')),
                     Some(Effect::Patch(Patch::StinkyAwake)) => (MOD_ALT, u16::from(b'8')),
                     Some(Effect::LootRate) => (MOD_ALT, u16::from(b'9')),
+                    Some(Effect::CareAll) => (MOD_ALT, u16::from(b'0')),
                     _ => (0, key),
                 };
                 RegisterHotKey(window, id as i32, MOD_NOREPEAT | modifier, key.into());

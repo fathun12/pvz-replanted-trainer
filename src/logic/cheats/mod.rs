@@ -3,6 +3,7 @@ mod cave;
 mod conveyor;
 mod cooldown;
 mod freeze;
+mod garden;
 mod lawn;
 mod mowers;
 mod patches;
@@ -19,6 +20,7 @@ mod zombies;
 use crate::logic::process::Process;
 pub use catalog::{CATALOG, Effect, Lang, Text};
 pub use cave::Hook;
+pub use garden::{tend, tend_function};
 pub use freeze::{Amount, MODES, MULTIPLIERS, Mode, RESOURCES, Resource};
 pub use freeze::{in_level, is_running, readout};
 pub use freeze::{write_coins, write_sun};
@@ -46,6 +48,6 @@ pub fn apply(process: &Process, slot: usize, effect: Effect) {
         Effect::FastBelt => conveyor::hurry(process, slot),
         Effect::RevealVases => vases::reveal(process, slot),
         Effect::ZenStock => stock::refill(process, slot),
-        Effect::KillZombies | Effect::Hypnotize | Effect::RefillMowers | Effect::NextWave | Effect::NearWin | Effect::GrowPlants | Effect::ClearLawn | Effect::GrowTree | Effect::UnlockShop => {}
+        Effect::KillZombies | Effect::Hypnotize | Effect::RefillMowers | Effect::NextWave | Effect::NearWin | Effect::GrowPlants | Effect::ClearLawn | Effect::GrowTree | Effect::UnlockShop | Effect::CareAll => {}
     }
 }

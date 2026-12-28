@@ -58,13 +58,14 @@ pub enum Effect {
     ImmuneZombies,
     AutoBattle,
     LootRate,
+    CareAll,
 }
 
 impl Effect {
     pub const fn is_action(self) -> bool {
         matches!(
             self,
-            Self::KillZombies | Self::Hypnotize | Self::RefillMowers | Self::NextWave | Self::NearWin | Self::GrowPlants | Self::ClearLawn | Self::GrowTree | Self::UnlockShop
+            Self::KillZombies | Self::Hypnotize | Self::RefillMowers | Self::NextWave | Self::NearWin | Self::GrowPlants | Self::ClearLawn | Self::GrowTree | Self::UnlockShop | Self::CareAll
         )
     }
 }
@@ -84,7 +85,7 @@ const fn feature(
     Feature { key, name: Text(id, en), effect: Some(effect) }
 }
 
-pub const CATALOG: [Feature; 33] = [
+pub const CATALOG: [Feature; 34] = [
     feature("F1", "Sun", "Sun", Effect::Freeze(Resource::Sun)),
     feature("F2", "Coin", "Coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
@@ -118,4 +119,5 @@ pub const CATALOG: [Feature; 33] = [
     feature("Alt+7", "Menang otomatis", "Auto battle", Effect::AutoBattle),
     feature("Alt+8", "Stinky tidak tidur", "Stinky stays awake", Effect::Patch(Patch::StinkyAwake)),
     feature("Alt+9", "Kado lebih sering", "More presents", Effect::LootRate),
+    feature("Alt+0", "Rawat semua", "Care for all", Effect::CareAll),
 ];
