@@ -20,11 +20,11 @@ pub fn grow(process: &Process, slot: usize) {
     else {
         return;
     };
-    let Some(plants) = pointer(process, owner + at::PROFILE_PLANTS) else {
+    let Some(plants) = pointer(process, owner + at::PROFILE_POTTED) else {
         return;
     };
     let held = |address| number(process, address).unwrap_or_default();
-    let count = held(owner + at::PROFILE_PLANT_COUNT).min(held(plants + at::ARRAY_LENGTH));
+    let count = held(owner + at::PROFILE_POTTED_COUNT).min(held(plants + at::ARRAY_LENGTH));
     for index in 0..count.max(0) as usize {
         let entry = plants + at::ARRAY_FIRST + index * size_of::<usize>();
         if let Some(plant) = pointer(process, entry)
