@@ -107,6 +107,10 @@ pub fn run() {
                     Some(Effect::Patch(Patch::StinkyAwake)) => (MOD_ALT, u16::from(b'8')),
                     Some(Effect::LootRate) => (MOD_ALT, u16::from(b'9')),
                     Some(Effect::CareAll) => (MOD_ALT, u16::from(b'0')),
+                    Some(Effect::FastFire) => (MOD_CONTROL | MOD_SHIFT, u16::from(b'1')),
+                    Some(Effect::FastCoins) => (MOD_CONTROL | MOD_SHIFT, u16::from(b'2')),
+                    Some(Effect::Patch(Patch::NewPlants)) => (MOD_CONTROL | MOD_SHIFT, u16::from(b'3')),
+                    Some(Effect::SunRain) => (MOD_CONTROL | MOD_SHIFT, u16::from(b'5')),
                     Some(Effect::Patch(Patch::ImmortalMower)) => (
                         windows_sys::Win32::UI::Input::KeyboardAndMouse::MOD_CONTROL
                             | windows_sys::Win32::UI::Input::KeyboardAndMouse::MOD_SHIFT,
@@ -220,6 +224,7 @@ fn click(window: HWND, target: Option<Target>) {
             Some(controls::Menu::FireRate) => view.app.choose_fire(index),
             Some(controls::Menu::Seed) => view.app.choose_seed(index),
             Some(controls::Menu::Loot) => view.app.choose_loot(index),
+            Some(controls::Menu::Rain) => view.app.choose_rain(index),
             _ => view.app.choose(index),
         }),
         Some(Target::Tab(page)) => VIEW.with_borrow_mut(|view| view.app.set_page(page)),

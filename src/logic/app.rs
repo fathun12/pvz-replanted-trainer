@@ -287,6 +287,7 @@ impl Session {
         fire: i32,
         seed: i32,
         loot: i32,
+        rain: i32,
         amounts: &mut [Amount; 2],
         lang: Lang,
     ) -> String {
@@ -301,6 +302,9 @@ impl Session {
             .collect();
         for &effect in &active {
             cheats::apply(&self.process, slot, effect);
+        }
+        if active.iter().any(|effect| matches!(effect, Effect::SunRain)) {
+            cheats::rain(&self.process, slot, rain);
         }
         self.auto = active.iter().any(|effect| matches!(effect, Effect::AutoBattle));
         let beat = self
@@ -473,6 +477,7 @@ pub struct App {
     fire: usize,
     seed: usize,
     loot: usize,
+    rain: usize,
     page: usize,
     faults: [Option<&'static str>; CATALOG.len()],
 }
@@ -492,6 +497,7 @@ impl Default for App {
             fire: 0,
             seed: 0,
             loot: 0,
+            rain: 0,
             page: 0,
             faults: [None; CATALOG.len()],
         }
@@ -512,9 +518,10 @@ impl App {
         let fire = cheats::FIRE_RATES[self.fire];
         let seed = cheats::SEEDS[self.seed].1;
         let loot = cheats::LOOT_RATES[self.loot];
+        let rain = cheats::SUN_RATES[self.rain];
         let waiting = self.amounts.map(|amount| amount.pending);
         let detail = self.session.as_mut().map(|session| {
-            session.apply(&self.enabled, factor, damage, fire, seed, loot, &mut self.amounts, lang)
+            session.apply(&self.enabled, factor, damage, fire, seed, loot, rain, &mut self.amounts, lang)
         });
         let win = self.session.as_ref().map(Session::win_state).unwrap_or_default();
         let faults: [Option<&'static str>; CATALOG.len()] = std::array::from_fn(|index| {
@@ -648,6 +655,16 @@ impl App {
 
     pub fn loot(&self) -> usize {
         self.loot
+    }
+
+    pub fn choose_rain(&mut self, index: usize) {
+        if index < cheats::SUN_RATES.len() {
+            self.rain = index;
+        }
+    }
+
+    pub fn rain(&self) -> usize {
+        self.rain
     }
 
     pub fn choose_fire(&mut self, index: usize) {

@@ -60,6 +60,7 @@ pub enum Effect {
     LootRate,
     CareAll,
     FastCoins,
+    SunRain,
 }
 
 impl Effect {
@@ -86,7 +87,7 @@ const fn feature(
     Feature { key, name: Text(id, en), effect: Some(effect) }
 }
 
-pub const CATALOG: [Feature; 37] = [
+pub const CATALOG: [Feature; 38] = [
     feature("F1", "Sun", "Sun", Effect::Freeze(Resource::Sun)),
     feature("F2", "Coin", "Coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
@@ -100,7 +101,7 @@ pub const CATALOG: [Feature; 37] = [
     feature("F11", "Kecepatan", "Game speed", Effect::GameSpeed),
     feature("Drag", "Geser tanaman", "Move plants", Effect::DragPlant),
     feature("MMB", "Spawn zombie", "Spawn zombie", Effect::SpawnZombie),
-    feature("", "Tembakan cepat", "Rapid fire", Effect::FastFire),
+    feature("Ctrl+Shift+1", "Tembakan cepat", "Rapid fire", Effect::FastFire),
     feature("Ctrl+1", "Bunuh semua", "Kill all", Effect::KillZombies),
     feature("Ctrl+2", "Zombie lambat", "Slow zombies", Effect::SlowZombies),
     feature("Ctrl+3", "Hipnotis semua", "Hypnotize all", Effect::Hypnotize),
@@ -121,7 +122,8 @@ pub const CATALOG: [Feature; 37] = [
     feature("Alt+8", "Stinky tidak tidur", "Stinky stays awake", Effect::Patch(Patch::StinkyAwake)),
     feature("Alt+9", "Kado lebih sering", "More presents", Effect::LootRate),
     feature("Alt+0", "Rawat semua", "Care for all", Effect::CareAll),
-    feature("", "Panen koin cepat", "Fast coins", Effect::FastCoins),
-    feature("", "Kado tanaman baru", "New plant gifts", Effect::Patch(Patch::NewPlants)),
+    feature("Ctrl+Shift+2", "Panen koin cepat", "Fast coins", Effect::FastCoins),
+    feature("Ctrl+Shift+3", "Kado tanaman baru", "New plant gifts", Effect::Patch(Patch::NewPlants)),
     feature("Ctrl+Shift+4", "Mower abadi", "Immortal mowers", Effect::Patch(Patch::ImmortalMower)),
+    feature("Ctrl+Shift+5", "Sun jatuh lebih sering", "More sun drops", Effect::SunRain),
 ];

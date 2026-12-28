@@ -13,6 +13,7 @@ mod score;
 mod spawner;
 mod stock;
 mod speed;
+mod sunfall;
 mod vases;
 mod waves;
 mod win;
@@ -36,6 +37,7 @@ pub use spawner::{ZOMBIES, add_zombie, spawner_address};
 pub use speed::{FACTORS, NORMAL, setter};
 pub use waves::advance;
 pub use win::fade_out;
+pub use sunfall::{SUN_RATES, rain};
 pub use mowers::refill;
 pub use zombies::{BOSS, Order, UNCHARMABLE, gone, targets, zombie_function};
 
@@ -43,7 +45,7 @@ pub fn apply(process: &Process, slot: usize, effect: Effect) {
     match effect {
         Effect::NoCooldown => cooldown::clear(process, slot),
         Effect::Patch(_) | Effect::GameSpeed | Effect::DragPlant => {}
-        Effect::SpawnZombie | Effect::Damage | Effect::Freeze(_) | Effect::FastFire | Effect::PickSeed | Effect::ImmuneZombies | Effect::LootRate => {}
+        Effect::SpawnZombie | Effect::Damage | Effect::Freeze(_) | Effect::FastFire | Effect::PickSeed | Effect::ImmuneZombies | Effect::LootRate | Effect::SunRain => {}
         Effect::FreezeZombies => zombies::stall(process, slot),
         Effect::SlowZombies => zombies::slow(process, slot),
         Effect::HoldWaves => waves::hold(process, slot),

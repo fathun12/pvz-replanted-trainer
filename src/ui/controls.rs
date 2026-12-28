@@ -4,7 +4,7 @@ use super::titlebar;
 use crate::logic::app::{App, WinState};
 use crate::logic::cheats::{
     CATALOG, DAMAGES, Effect, FACTORS, FIRE_RATES, INSTANT, Lang, MODES, MULTIPLIERS, Mode,
-    LOOT_RATES, RESOURCES, Resource, SEEDS, Text, ZOMBIES,
+    LOOT_RATES, RESOURCES, Resource, SEEDS, SUN_RATES, Text, ZOMBIES,
 };
 
 pub const WIDTH: i32 = 420;
@@ -18,7 +18,7 @@ const ITEM: i32 = 28;
 
 const PAGES: [&[usize]; 5] = [
     &[0, 1, 2, 3, 5, 10, 11, 26, 36],
-    &[8, 9, 13, 6, 7, 17, 20, 21],
+    &[8, 9, 13, 6, 7, 17, 20, 21, 37],
     &[4, 15, 12, 14, 16, 18, 19, 30],
     &[22, 23, 29],
     &[24, 25, 27, 28, 31, 32, 33, 34, 35],
@@ -46,9 +46,11 @@ pub enum Menu {
     FireRate,
     Seed,
     Loot,
+    Rain,
 }
 
-const PICKERS: [Menu; 9] = [
+const PICKERS: [Menu; 10] = [
+    Menu::Rain,
     Menu::Loot,
     Menu::Seed,
     Menu::FireRate,
@@ -83,6 +85,7 @@ impl Menu {
             Self::FireRate => (FIRE_RATES.len(), 1, 60, 60),
             Self::Seed => (SEEDS.len(), 3, 100, 100),
             Self::Loot => (LOOT_RATES.len(), 1, 60, 60),
+            Self::Rain => (SUN_RATES.len(), 1, 60, 60),
             Self::Zombie => (ZOMBIES.len(), 3, 110, 100),
         }
     }
@@ -103,6 +106,7 @@ impl Menu {
             Self::FireRate => format!("×{}", FIRE_RATES[index]),
             Self::Seed => SEEDS[index].0.get(lang).into(),
             Self::Loot => format!("×{}", LOOT_RATES[index]),
+            Self::Rain => format!("×{}", SUN_RATES[index]),
             Self::Zombie => ZOMBIES[index].0.get(lang).into(),
         }
     }
@@ -123,6 +127,7 @@ impl Menu {
             Self::FireRate => app.fire(),
             Self::Seed => app.seed(),
             Self::Loot => app.loot(),
+            Self::Rain => app.rain(),
         }
     }
 
@@ -136,6 +141,7 @@ impl Menu {
                 | (Self::FireRate, Some(Effect::FastFire))
                 | (Self::Seed, Some(Effect::PickSeed))
                 | (Self::Loot, Some(Effect::LootRate))
+                | (Self::Rain, Some(Effect::SunRain))
                 | (Self::Multiplier, Some(Effect::Freeze(Resource::Sun))) => true,
                 (Self::Amount(wanted), Some(Effect::Freeze(found))) => wanted == found,
                 _ => false,
@@ -295,15 +301,15 @@ pub fn draw(
         if hover == Some(Target::Row(index)) {
             canvas.round(area, 10, theme.hover);
         }
-        canvas.text(Area::new(24, area.y, 44, area.h), feature.key, Font::Small, theme.muted, false);
+        canvas.text(Area::new(24, area.y, 72, area.h), feature.key, Font::Small, theme.muted, false);
         let name = feature.name.get(lang);
         if let Some(reason) = app.fault(index) {
-            canvas.text(Area::new(68, area.y + 3, 160, 20), name, Font::Body, theme.muted, false);
-            let note = Area::new(68, area.y + 23, 160, 16);
+            canvas.text(Area::new(100, area.y + 3, 160, 20), name, Font::Body, theme.muted, false);
+            let note = Area::new(100, area.y + 23, 160, 16);
             canvas.text(note, reason, Font::Small, theme.accent, false);
             continue;
         }
-        canvas.text(Area::new(68, area.y, 160, area.h), name, Font::Body, theme.text, false);
+        canvas.text(Area::new(100, area.y, 160, area.h), name, Font::Body, theme.text, false);
 
         if feature.effect.is_some_and(Effect::is_action) {
             let button = Area::new(WIDTH - 112, area.y + 8, 80, 26);
