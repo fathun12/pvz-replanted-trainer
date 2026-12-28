@@ -168,8 +168,14 @@ fn rapid_stub(shooter: usize, shooting: usize) -> Vec<u8> {
 
 impl Hook {
     pub fn plant_anywhere(process: &Process, signature: &str) -> Result<Self> {
-        const ALLOW_INSIDE_GRID: [u8; 14] = [
-            0x83, 0xFA, 0x08, 0x77, 0x09, 0x41, 0x83, 0xF8, 0x05, 0x77, 0x03, 0x31, 0xC0, 0xC3,
+        const ALLOW_INSIDE_GRID: [u8; 32] = [
+            0x83, 0xFA, 0x08, 0x77, 0x1B,
+            0x41, 0x83, 0xF8, 0x05, 0x77, 0x15,
+            0x44, 0x89, 0xC0,
+            0x4C, 0x8B, 0x91, 0x58, 0x01, 0, 0,
+            0x41, 0x83, 0x7C, 0x82, 0x20, 0x00,
+            0x74, 0x03,
+            0x31, 0xC0, 0xC3,
         ];
         Self::prepare(process, signature, &ALLOW_INSIDE_GRID, 6)
     }
@@ -277,6 +283,12 @@ impl Hook {
             process.write(data, &(target as u64).to_le_bytes())?;
         }
         Ok(free)
+    }
+
+    pub fn idle(&self, process: &Process) -> bool {
+        process
+            .read::<8>(self.slot + CALL_DATA)
+            .is_ok_and(|target| target == [0; 8])
     }
 
     pub fn request_speed(&self, process: &Process, value: f32) -> Result<()> {

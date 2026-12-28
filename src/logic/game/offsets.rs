@@ -61,3 +61,5 @@ pub const BOARD_HUGE_COUNTDOWN: usize = 0x224;
 pub const PROFILE_POTTED_COUNT: usize = 0xE0;
 pub const PROFILE_POTTED: usize = 0xE8;
 pub const POTTED_SEED: usize = 0x10;
+pub const MOWER_ROLL_COUNTER: usize = 0x80;
+pub const MOWER_STATE: usize = 0x88;

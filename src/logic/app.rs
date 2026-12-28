@@ -45,6 +45,7 @@ struct Session {
     tend: Result<usize>,
     care: Vec<(usize, usize, usize)>,
     orders: Vec<cheats::Order>,
+    rolling: bool,
     middle: bool,
     store: Result<Hook>,
     beat: i32,
@@ -100,6 +101,7 @@ impl Session {
             tend,
             care: Vec::new(),
             orders: Vec::new(),
+            rolling: false,
             middle,
             store,
             beat: 0,
@@ -181,6 +183,7 @@ impl Session {
             },
             _ => Vec::new(),
         };
+        self.rolling |= matches!(effect, Effect::RefillMowers) && !fresh.is_empty();
         let queued = fresh.iter().any(|new| self.orders.iter().any(|old| old.0 == new.0));
         if !queued {
             self.orders.extend(fresh);
@@ -189,6 +192,14 @@ impl Session {
 
     fn work(&mut self) {
         let Ok(board) = &self.board else { return };
+        if let Ok(init) = &self.init_mowers
+            && self.rolling
+            && !self.orders.iter().any(|order| order.0 == *init)
+            && board.idle(&self.process)
+        {
+            cheats::roll_in(&self.process, board.slot());
+            self.rolling = false;
+        }
         if let Ok(kill) = &self.kill
             && self.auto
             && self.orders.is_empty()
