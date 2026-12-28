@@ -1,5 +1,6 @@
 mod catalog;
 mod cave;
+mod collection;
 mod conveyor;
 mod cooldown;
 mod freeze;
@@ -20,6 +21,7 @@ mod zombies;
 use crate::logic::process::Process;
 pub use catalog::{CATALOG, Effect, Lang, Text};
 pub use cave::Hook;
+pub use collection::unowned;
 pub use garden::{tend, tend_function};
 pub use freeze::{Amount, MODES, MULTIPLIERS, Mode, RESOURCES, Resource};
 pub use freeze::{in_level, is_running, readout};

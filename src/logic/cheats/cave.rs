@@ -377,6 +377,27 @@ impl Hook {
         Self::prepare(process, signature, &PICK, JUMP)
     }
 
+    pub fn pick_plant(process: &Process, signature: &str, kinds: &[i32]) -> Result<Self> {
+        const ROTATE: [u8; 31] = [
+            0x8B, 0x05, (SLOT - 6) as u8, 0, 0, 0,
+            0xFF, 0x05, (SLOT - 12) as u8, 0, 0, 0,
+            0x33, 0xD2,
+            0xF7, 0x35, (SLOT + 4 - 20) as u8, 0, 0, 0,
+            0x48, 0x8D, 0x05, (SLOT + 8 - 27) as u8, 0, 0, 0,
+            0x8B, 0x04, 0x90,
+            0xC3,
+        ];
+        let hook = Self::prepare(process, signature, &ROTATE, JUMP)?;
+        hook.set_choices(process, kinds)?;
+        Ok(hook)
+    }
+
+    pub fn set_choices(&self, process: &Process, kinds: &[i32]) -> Result<()> {
+        let bytes: Vec<u8> = kinds.iter().flat_map(|kind| kind.to_le_bytes()).collect();
+        process.write(self.slot + 8, &bytes)?;
+        process.write(self.slot + 4, &(kinds.len() as i32).to_le_bytes())
+    }
+
     pub fn multiply_loot(process: &Process, signature: &str) -> Result<Self> {
         const MULTIPLY: [u8; 11] = [
             0x29, 0xF5,

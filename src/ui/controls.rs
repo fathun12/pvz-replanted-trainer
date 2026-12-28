@@ -12,7 +12,7 @@ pub const HEIGHT: i32 = TOP + ROWS * STEP + 52;
 
 const BANNER: i32 = 132;
 const TOP: i32 = BANNER + 46;
-const ROWS: i32 = 8;
+const ROWS: i32 = 9;
 const STEP: i32 = 44;
 const ITEM: i32 = 28;
 
@@ -21,7 +21,7 @@ const PAGES: [&[usize]; 5] = [
     &[8, 9, 13, 6, 7, 17, 20, 21],
     &[4, 15, 12, 14, 16, 18, 19, 30],
     &[22, 23, 29],
-    &[24, 25, 27, 28, 31, 32, 33, 34],
+    &[24, 25, 27, 28, 31, 32, 33, 34, 35],
 ];
 const NAMES: [Text; 5] = [
     Text("Utama", "Main"),

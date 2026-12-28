@@ -58,3 +58,6 @@ pub const BOARD_WAVES: usize = 0x1E8;
 pub const BOARD_WAVE: usize = 0x200;
 pub const BOARD_COUNTDOWN: usize = 0x21C;
 pub const BOARD_HUGE_COUNTDOWN: usize = 0x224;
+pub const PROFILE_POTTED_COUNT: usize = 0xE0;
+pub const PROFILE_POTTED: usize = 0xE8;
+pub const POTTED_SEED: usize = 0x10;

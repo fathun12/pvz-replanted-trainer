@@ -322,6 +322,11 @@ impl Session {
         let card = picked.then_some(seed);
         let lucky = active.iter().any(|effect| matches!(effect, Effect::LootRate));
         let odds = lucky.then_some(loot);
+        let gifts = active
+            .iter()
+            .any(|effect| matches!(effect, Effect::Patch(Patch::NewPlants)))
+            .then(|| cheats::unowned(&self.process, slot))
+            .flatten();
         for (state, patch) in self.patches.iter().zip(PATCHES) {
             let on = match patch {
                 Patch::SunMultiplier => boost.is_some(),
@@ -351,6 +356,9 @@ impl Session {
                 }),
                 Patch::ConveyorPick => card.map(|value| {
                     hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
+                }),
+                Patch::NewPlants => gifts.as_ref().map(|kinds| {
+                    hooks.iter().try_for_each(|hook| hook.set_choices(&self.process, kinds))
                 }),
                 Patch::LootRate => odds.map(|value| {
                     hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))

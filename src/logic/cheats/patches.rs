@@ -1,4 +1,4 @@
-use super::{Hook, Text};
+use super::{Hook, Text, collection};
 use crate::logic::error::Result;
 use crate::logic::game::signatures as find;
 use crate::logic::process::Process;
@@ -19,6 +19,7 @@ pub enum Patch {
     ConveyorPick,
     StinkyAwake,
     LootRate,
+    NewPlants,
 }
 
 pub const SEEDS: [(Text, i32); 15] = [
@@ -45,7 +46,8 @@ pub const LOOT_RATES: [i32; 3] = [5, 10, 50];
 pub const INSTANT: f32 = 1_000_000.0;
 pub const DAMAGES: [f32; 6] = [INSTANT, 1.5, 2.0, 3.0, 4.0, 5.0];
 
-pub const PATCHES: [Patch; 12] = [
+pub const PATCHES: [Patch; 13] = [
+    Patch::NewPlants,
     Patch::LootRate,
     Patch::StinkyAwake,
     Patch::ConveyorPick,
@@ -95,6 +97,10 @@ impl Patch {
             }
             Self::ConveyorPick => {
                 Hook::pick_seed(process, find::ADD_SEED).map(|hook| vec![hook])
+            }
+            Self::NewPlants => {
+                Hook::pick_plant(process, find::PICK_PLANT, &collection::all())
+                    .map(|hook| vec![hook])
             }
             Self::LootRate => {
                 Hook::multiply_loot(process, find::LOOT_ROLL).map(|hook| vec![hook])
