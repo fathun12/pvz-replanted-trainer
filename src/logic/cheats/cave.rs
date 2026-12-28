@@ -361,6 +361,11 @@ impl Hook {
         Ok(hook)
     }
 
+    pub fn pick_seed(process: &Process, signature: &str) -> Result<Self> {
+        const PICK: [u8; 6] = [0x8B, 0x15, (SLOT - 6) as u8, 0, 0, 0];
+        Self::prepare(process, signature, &PICK, JUMP)
+    }
+
     pub fn multiply_sun(process: &Process, signature: &str) -> Result<Self> {
         const MULTIPLY: [u8; 7] = [0x0F, 0xAF, 0x15, (SLOT - 7) as u8, 0, 0, 0];
         let hook = Self::prepare(process, signature, &MULTIPLY, JUMP)?;

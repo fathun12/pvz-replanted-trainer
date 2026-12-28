@@ -79,7 +79,7 @@ pub(super) fn is_live(process: &Process, slot: usize) -> Option<bool> {
     Some(pointer(process, slot)? == pointer(process, back)?)
 }
 
-fn board_service(process: &Process, slot: usize) -> Option<usize> {
+pub(super) fn board_service(process: &Process, slot: usize) -> Option<usize> {
     if !is_live(process, slot)? {
         return None;
     }
@@ -90,7 +90,7 @@ fn store_service(process: &Process, hook: &Hook) -> Option<usize> {
     process.follow(hook.slot(), &[at::STORE_SERVICE, 0]).ok()
 }
 
-fn profile(process: &Process, service: usize) -> Option<usize> {
+pub(super) fn profile(process: &Process, service: usize) -> Option<usize> {
     let container = pointer(process, service + at::SERVICE_PROFILES)?;
     let active = usize::try_from(number(process, container + at::PROFILES_ACTIVE)?).ok()?;
     let entry = at::ARRAY_FIRST + active * size_of::<usize>();
@@ -99,7 +99,7 @@ fn profile(process: &Process, service: usize) -> Option<usize> {
         .ok()
 }
 
-fn level(process: &Process, service: usize) -> Option<i32> {
+pub(super) fn level(process: &Process, service: usize) -> Option<i32> {
     number(process, profile(process, service)? + at::PROFILE_LEVEL)
 }
 

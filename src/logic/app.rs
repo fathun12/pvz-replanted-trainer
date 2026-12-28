@@ -40,6 +40,8 @@ struct Session {
     charm: Result<usize>,
     die_mower: Result<usize>,
     init_mowers: Result<usize>,
+    grid_die: Result<usize>,
+    tree_grow: Result<usize>,
     orders: Vec<cheats::Order>,
     middle: bool,
     store: Result<Hook>,
@@ -56,6 +58,8 @@ impl Session {
         let charm = cheats::zombie_function(&process, signatures::MIND_CONTROL);
         let die_mower = cheats::zombie_function(&process, signatures::MOWER_DIE);
         let init_mowers = cheats::zombie_function(&process, signatures::INIT_MOWERS);
+        let grid_die = cheats::zombie_function(&process, signatures::GRID_DIE);
+        let tree_grow = cheats::zombie_function(&process, signatures::TREE_GROW);
         let board = Hook::capture_rcx(
             &process,
             signatures::BOARD_UPDATE,
@@ -87,6 +91,8 @@ impl Session {
             charm,
             die_mower,
             init_mowers,
+            grid_die,
+            tree_grow,
             orders: Vec::new(),
             middle,
             store,
@@ -103,12 +109,15 @@ impl Session {
         };
         let own = match effect {
             Effect::Patch(wanted) => patch(wanted),
-            Effect::Damage => patch(Patch::Damage),
+            Effect::Damage | Effect::ImmuneZombies => patch(Patch::Damage),
             Effect::FastFire => patch(Patch::RapidFire),
+            Effect::PickSeed => patch(Patch::ConveyorPick),
             Effect::GameSpeed => self.scale.as_ref().err(),
             Effect::DragPlant => self.mouse.as_ref().err(),
             Effect::SpawnZombie => self.mouse.as_ref().err().or(self.spawner.as_ref().err()),
             Effect::KillZombies => self.kill.as_ref().err(),
+            Effect::ClearLawn => self.grid_die.as_ref().err(),
+            Effect::GrowTree => self.tree_grow.as_ref().err(),
             Effect::Hypnotize => self.charm.as_ref().err(),
             Effect::RefillMowers => {
                 self.die_mower.as_ref().err().or(self.init_mowers.as_ref().err())
@@ -130,6 +139,30 @@ impl Session {
             }
             (Effect::Hypnotize, _, Ok(charm)) => {
                 cheats::targets(process, slot, *charm, &cheats::UNCHARMABLE)
+            }
+            (Effect::ClearLawn, ..) => match &self.grid_die {
+                Ok(die) => cheats::clear_lawn(process, slot, *die),
+                Err(_) => Vec::new(),
+            },
+            (Effect::GrowTree, ..) => match &self.tree_grow {
+                Ok(grow) => cheats::grow_tree(process, slot, *grow),
+                Err(_) => Vec::new(),
+            },
+            (Effect::UnlockShop, ..) => {
+                cheats::unlock(process, slot);
+                Vec::new()
+            }
+            (Effect::GrowPlants, ..) => {
+                cheats::grow(process, slot);
+                Vec::new()
+            }
+            (Effect::NearWin, ..) => {
+                cheats::near_win(process, slot);
+                Vec::new()
+            }
+            (Effect::NextWave, ..) => {
+                cheats::advance(process, slot);
+                Vec::new()
             }
             (Effect::RefillMowers, ..) => match (&self.die_mower, &self.init_mowers) {
                 (Ok(die), Ok(init)) => cheats::refill(process, slot, *die, *init),
@@ -205,6 +238,7 @@ impl Session {
         factor: f32,
         damage: f32,
         fire: i32,
+        seed: i32,
         amounts: &mut [Amount; 2],
         lang: Lang,
     ) -> String {
@@ -244,6 +278,8 @@ impl Session {
         }
         let mut failure = None;
         let hit = active.iter().any(|effect| matches!(effect, Effect::Damage)).then_some(damage);
+        let immune = active.iter().any(|effect| matches!(effect, Effect::ImmuneZombies));
+        let hit = if immune { Some(0.0) } else { hit };
         let boost = active
             .iter()
             .any(|effect| matches!(effect, Effect::Freeze(Resource::Sun)))
@@ -251,10 +287,13 @@ impl Session {
             .flatten();
         let rapid = active.iter().any(|effect| matches!(effect, Effect::FastFire));
         let rounds = rapid.then_some(fire);
+        let picked = active.iter().any(|effect| matches!(effect, Effect::PickSeed));
+        let card = picked.then_some(seed);
         for (state, patch) in self.patches.iter().zip(PATCHES) {
             let on = match patch {
                 Patch::SunMultiplier => boost.is_some(),
                 Patch::RapidFire => rounds.is_some(),
+                Patch::ConveyorPick => card.is_some(),
                 Patch::Damage => hit.is_some(),
                 Patch::BowlingKill => hit == Some(cheats::INSTANT),
                 _ => active
@@ -274,6 +313,9 @@ impl Session {
                     hooks.iter().try_for_each(|hook| hook.set_factor(&self.process, value))
                 }),
                 Patch::RapidFire => rounds.map(|value| {
+                    hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
+                }),
+                Patch::ConveyorPick => card.map(|value| {
                     hooks.iter().try_for_each(|hook| hook.set_multiplier(&self.process, value))
                 }),
                 Patch::SunMultiplier => boost.map(|value| {
@@ -366,6 +408,7 @@ pub struct App {
     zombie: usize,
     lang: Lang,
     fire: usize,
+    seed: usize,
     page: usize,
     faults: [Option<&'static str>; CATALOG.len()],
 }
@@ -382,9 +425,10 @@ impl App {
         }
         let (factor, damage, lang) = (self.factor(), cheats::DAMAGES[self.damage], self.lang);
         let fire = cheats::FIRE_RATES[self.fire];
+        let seed = cheats::SEEDS[self.seed].1;
         let waiting = self.amounts.map(|amount| amount.pending);
         let detail = self.session.as_mut().map(|session| {
-            session.apply(&self.enabled, factor, damage, fire, &mut self.amounts, lang)
+            session.apply(&self.enabled, factor, damage, fire, seed, &mut self.amounts, lang)
         });
         let win = self.session.as_ref().map(Session::win_state).unwrap_or_default();
         let faults: [Option<&'static str>; CATALOG.len()] = std::array::from_fn(|index| {
@@ -498,6 +542,16 @@ impl App {
         let amount = &mut self.amounts[resource as usize];
         amount.value = Some((typed / resource.scale()).min(resource.limit()));
         amount.pending = true;
+    }
+
+    pub fn choose_seed(&mut self, index: usize) {
+        if index < cheats::SEEDS.len() {
+            self.seed = index;
+        }
+    }
+
+    pub fn seed(&self) -> usize {
+        self.seed
     }
 
     pub fn choose_fire(&mut self, index: usize) {

@@ -28,6 +28,7 @@ A small external trainer for the Steam version of **Plants vs. Zombies: Replante
 | F6 | Invincible plants | Blocks bites, crushing, and catapult projectiles. A Zomboni that runs into a plant is destroyed |
 | F11 | Game speed | Multiplies the in-game speed by 1.5, 2, 3, 4, or 5 |
 | Right-drag | Move plants | Drag a plant to another tile, including Lily Pads in the pool. Pumpkins move with the plant inside |
+| Alt+3 | Clear lawn | Removes graves, Doom-shroom craters, and Zomboni ice trails |
 
 ### Extra
 
@@ -39,6 +40,8 @@ A small external trainer for the Steam version of **Plants vs. Zombies: Replante
 | F7 | Auto collect | Collects sun and coins automatically |
 | F8 | Remove fog | Clears the fog on foggy levels |
 | Ctrl+4 | Refill mowers | Replaces all lawn mowers with a fresh set |
+| Ctrl+7 | Fast conveyor | Conveyor belt cards arrive and slide much faster |
+| Ctrl+8 | Pick card | New conveyor belt cards are the type you choose, including Explode-o-nut and Giant Wall-nut in Wall-nut Bowling |
 
 ### Zombies
 
@@ -49,16 +52,43 @@ A small external trainer for the Steam version of **Plants vs. Zombies: Replante
 | Middle click | Spawn zombie | Spawns the selected zombie type on the tile under the cursor |
 | Ctrl+1 | Kill all | Kills every zombie on the lawn except the boss |
 | Ctrl+3 | Hypnotize all | Turns zombies to your side. Some special zombies are skipped |
+| Ctrl+5 | Hold waves | Stops the next wave from arriving |
+| Ctrl+6 | Next wave | Calls the next wave right away |
+
+### Mini games
+
+| Control | Feature | Description |
+|---|---|---|
+| Ctrl+9 | Reveal vases | Shows what is inside every vase in Vasebreaker |
+| Ctrl+0 | Beghouled score | Sets the score to 75 in Beghouled and Beghouled Twist. If the level does not end right away, make one match |
+| Alt+6 | Invincible zombies | Zombies take no damage, for I, Zombie. Overrides Damage while on |
+
+For Slot Machine and I, Zombie, use F1 (Sun).
+
+### Zen
+
+| Control | Feature | Description |
+|---|---|---|
+| Alt+1 | Zen Garden stock | Keeps fertilizer and bug spray at 20, chocolate and tree food at 10, for items you already have |
+| Alt+2 | Grow plants | Makes every Zen Garden plant fully grown |
+| Alt+4 | Grow tree | Grows the Tree of Wisdom 10 times. Use only on the Tree of Wisdom screen |
+| Alt+5 | Unlock shop | Unlocks upgrade plants, garden items, and all seed slots |
 
 **Instant win** is the button in the header. It completes the current level.
 
 - Click a row to toggle a feature or run an action, or press its hotkey.
 - **Move plants** and **Spawn zombie** must be toggled on before using the mouse controls.
 - For Sun and Coins with a custom amount, press Enter to set it once, or toggle on to lock it.
-- Hotkeys are global. While the trainer is open, F1 to F11 and Ctrl+1 to Ctrl+4 are not passed to other applications.
+- Hotkeys are global. While the trainer is open, F1 to F11, Ctrl+0 to Ctrl+9, and Alt+1 to Alt+6 are not passed to other applications.
 - Instant win waits until the game is unpaused before it runs.
 - The trainer reconnects automatically when the game is restarted. Toggles are reset.
 - Closing the trainer normally restores the patched game code, so it can be reopened while the game is running.
+
+### Instant win in Survival
+
+- One press is not enough. Survival needs several presses, one for each stage.
+- The camera sometimes scrolls too far to the right. This is a known bug.
+- **Play the final stage yourself.** If you finish Survival with Instant win, the game does not record the win.
 
 ## Requirements
 
@@ -104,7 +134,7 @@ src/
 - Moving plants onto graves has not been tested. Plant anywhere can produce unusual behavior.
 - Refill mowers also removes mowers that are currently moving.
 - Spawning a zombie type in a level where it does not normally appear may be unstable.
-- Coins and level progress changed by the trainer may persist in your save. Back up your save first.
+- Coins, level progress, shop items, Zen Garden plants and stock, and Tree of Wisdom height changed by the trainer are saved permanently. Back up your save first.
 - If the trainer is force-closed, restart the game.
 - Antivirus software may flag the trainer because it reads, writes, and patches another process's memory.
 

@@ -1,12 +1,18 @@
 mod catalog;
 mod cave;
+mod conveyor;
 mod cooldown;
 mod freeze;
+mod lawn;
 mod mowers;
 mod patches;
 mod relocate;
+mod score;
 mod spawner;
+mod stock;
 mod speed;
+mod vases;
+mod waves;
 mod win;
 mod zombies;
 
@@ -16,10 +22,14 @@ pub use cave::Hook;
 pub use freeze::{Amount, MODES, MULTIPLIERS, Mode, RESOURCES, Resource};
 pub use freeze::{in_level, is_running, readout};
 pub use freeze::{write_coins, write_sun};
-pub use patches::{DAMAGES, FIRE_RATES, INSTANT, PATCHES, Patch};
+pub use patches::{DAMAGES, FIRE_RATES, INSTANT, PATCHES, Patch, SEEDS};
 pub use relocate::{held_label, relocate};
+pub use score::near_win;
+pub use stock::{grow, grow_tree, unlock};
+pub use lawn::clear_lawn;
 pub use spawner::{ZOMBIES, add_zombie, spawner_address};
 pub use speed::{FACTORS, NORMAL, setter};
+pub use waves::advance;
 pub use win::fade_out;
 pub use mowers::refill;
 pub use zombies::{BOSS, Order, UNCHARMABLE, gone, targets, zombie_function};
@@ -28,9 +38,13 @@ pub fn apply(process: &Process, slot: usize, effect: Effect) {
     match effect {
         Effect::NoCooldown => cooldown::clear(process, slot),
         Effect::Patch(_) | Effect::GameSpeed | Effect::DragPlant => {}
-        Effect::SpawnZombie | Effect::Damage | Effect::Freeze(_) | Effect::FastFire => {}
+        Effect::SpawnZombie | Effect::Damage | Effect::Freeze(_) | Effect::FastFire | Effect::PickSeed | Effect::ImmuneZombies => {}
         Effect::FreezeZombies => zombies::stall(process, slot),
         Effect::SlowZombies => zombies::slow(process, slot),
-        Effect::KillZombies | Effect::Hypnotize | Effect::RefillMowers => {}
+        Effect::HoldWaves => waves::hold(process, slot),
+        Effect::FastBelt => conveyor::hurry(process, slot),
+        Effect::RevealVases => vases::reveal(process, slot),
+        Effect::ZenStock => stock::refill(process, slot),
+        Effect::KillZombies | Effect::Hypnotize | Effect::RefillMowers | Effect::NextWave | Effect::NearWin | Effect::GrowPlants | Effect::ClearLawn | Effect::GrowTree | Effect::UnlockShop => {}
     }
 }

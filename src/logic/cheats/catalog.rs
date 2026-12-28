@@ -44,11 +44,26 @@ pub enum Effect {
     SlowZombies,
     Hypnotize,
     RefillMowers,
+    HoldWaves,
+    NextWave,
+    FastBelt,
+    PickSeed,
+    RevealVases,
+    NearWin,
+    ZenStock,
+    GrowPlants,
+    ClearLawn,
+    GrowTree,
+    UnlockShop,
+    ImmuneZombies,
 }
 
 impl Effect {
     pub const fn is_action(self) -> bool {
-        matches!(self, Self::KillZombies | Self::Hypnotize | Self::RefillMowers)
+        matches!(
+            self,
+            Self::KillZombies | Self::Hypnotize | Self::RefillMowers | Self::NextWave | Self::NearWin | Self::GrowPlants | Self::ClearLawn | Self::GrowTree | Self::UnlockShop
+        )
     }
 }
 
@@ -67,7 +82,7 @@ const fn feature(
     Feature { key, name: Text(id, en), effect: Some(effect) }
 }
 
-pub const CATALOG: [Feature; 18] = [
+pub const CATALOG: [Feature; 30] = [
     feature("F1", "Sun", "Sun", Effect::Freeze(Resource::Sun)),
     feature("F2", "Coin", "Coins", Effect::Freeze(Resource::Coin)),
     feature("F3", "Tanpa cooldown", "No cooldown", Effect::NoCooldown),
@@ -86,4 +101,16 @@ pub const CATALOG: [Feature; 18] = [
     feature("Ctrl+2", "Zombie lambat", "Slow zombies", Effect::SlowZombies),
     feature("Ctrl+3", "Hipnotis semua", "Hypnotize all", Effect::Hypnotize),
     feature("Ctrl+4", "Isi ulang mower", "Refill mowers", Effect::RefillMowers),
+    feature("Ctrl+5", "Tahan gelombang", "Hold waves", Effect::HoldWaves),
+    feature("Ctrl+6", "Panggil gelombang", "Next wave", Effect::NextWave),
+    feature("Ctrl+7", "Conveyor cepat", "Fast conveyor", Effect::FastBelt),
+    feature("Ctrl+8", "Pilih kartu", "Pick card", Effect::PickSeed),
+    feature("Ctrl+9", "Lihat isi vas", "Reveal vases", Effect::RevealVases),
+    feature("Ctrl+0", "Skor Beghouled 75", "Beghouled score 75", Effect::NearWin),
+    feature("Alt+1", "Stok Zen Garden", "Zen Garden stock", Effect::ZenStock),
+    feature("Alt+2", "Tanaman dewasa", "Grow plants", Effect::GrowPlants),
+    feature("Alt+3", "Bersihkan halaman", "Clear lawn", Effect::ClearLawn),
+    feature("Alt+4", "Tumbuhkan pohon", "Grow tree", Effect::GrowTree),
+    feature("Alt+5", "Buka isi toko", "Unlock shop", Effect::UnlockShop),
+    feature("Alt+6", "Zombie kebal", "Invincible zombies", Effect::ImmuneZombies),
 ];

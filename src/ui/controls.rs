@@ -4,7 +4,7 @@ use super::titlebar;
 use crate::logic::app::{App, WinState};
 use crate::logic::cheats::{
     CATALOG, DAMAGES, Effect, FACTORS, FIRE_RATES, INSTANT, Lang, MODES, MULTIPLIERS, Mode,
-    RESOURCES, Resource, Text, ZOMBIES,
+    RESOURCES, Resource, SEEDS, Text, ZOMBIES,
 };
 
 pub const WIDTH: i32 = 420;
@@ -12,14 +12,24 @@ pub const HEIGHT: i32 = TOP + ROWS * STEP + 52;
 
 const BANNER: i32 = 132;
 const TOP: i32 = BANNER + 46;
-const ROWS: i32 = 7;
+const ROWS: i32 = 8;
 const STEP: i32 = 44;
 const ITEM: i32 = 28;
 
-const PAGES: [&[usize]; 3] =
-    [&[0, 1, 2, 3, 5, 10, 11], &[8, 9, 13, 6, 7, 17], &[4, 15, 12, 14, 16]];
-const NAMES: [Text; 3] =
-    [Text("Utama", "Main"), Text("Ekstra", "Extra"), Text("Zombie", "Zombies")];
+const PAGES: [&[usize]; 5] = [
+    &[0, 1, 2, 3, 5, 10, 11, 26],
+    &[8, 9, 13, 6, 7, 17, 20, 21],
+    &[4, 15, 12, 14, 16, 18, 19],
+    &[22, 23, 29],
+    &[24, 25, 27, 28],
+];
+const NAMES: [Text; 5] = [
+    Text("Utama", "Main"),
+    Text("Ekstra", "Extra"),
+    Text("Zombie", "Zombies"),
+    Text("Mini game", "Mini games"),
+    Text("Zen", "Zen"),
+];
 
 thread_local! {
     static HEADER: Picture = Picture::load(include_bytes!("../../assets/header.jpg"));
@@ -34,9 +44,11 @@ pub enum Menu {
     Amount(Resource),
     Multiplier,
     FireRate,
+    Seed,
 }
 
-const PICKERS: [Menu; 7] = [
+const PICKERS: [Menu; 8] = [
+    Menu::Seed,
     Menu::FireRate,
     Menu::Multiplier,
     Menu::Speed,
@@ -67,6 +79,7 @@ impl Menu {
             Self::Amount(resource) => (resource.modes(), 1, 100, 100),
             Self::Multiplier => (MULTIPLIERS.len(), 1, 60, 60),
             Self::FireRate => (FIRE_RATES.len(), 1, 60, 60),
+            Self::Seed => (SEEDS.len(), 3, 100, 100),
             Self::Zombie => (ZOMBIES.len(), 3, 110, 100),
         }
     }
@@ -85,6 +98,7 @@ impl Menu {
                 .into(),
             Self::Multiplier => format!("×{}", MULTIPLIERS[index]),
             Self::FireRate => format!("×{}", FIRE_RATES[index]),
+            Self::Seed => SEEDS[index].0.get(lang).into(),
             Self::Zombie => ZOMBIES[index].0.get(lang).into(),
         }
     }
@@ -103,6 +117,7 @@ impl Menu {
                 .unwrap_or_default(),
             Self::Multiplier => app.amount(Resource::Sun).times,
             Self::FireRate => app.fire(),
+            Self::Seed => app.seed(),
         }
     }
 
@@ -114,6 +129,7 @@ impl Menu {
                 | (Self::Zombie, Some(Effect::SpawnZombie))
                 | (Self::Damage, Some(Effect::Damage))
                 | (Self::FireRate, Some(Effect::FastFire))
+                | (Self::Seed, Some(Effect::PickSeed))
                 | (Self::Multiplier, Some(Effect::Freeze(Resource::Sun))) => true,
                 (Self::Amount(wanted), Some(Effect::Freeze(found))) => wanted == found,
                 _ => false,

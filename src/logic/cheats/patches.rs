@@ -1,4 +1,4 @@
-use super::Hook;
+use super::{Hook, Text};
 use crate::logic::error::Result;
 use crate::logic::game::signatures as find;
 use crate::logic::process::Process;
@@ -16,14 +16,34 @@ pub enum Patch {
     NoFog,
     SunMultiplier,
     RapidFire,
+    ConveyorPick,
 }
+
+pub const SEEDS: [(Text, i32); 15] = [
+    (Text("Kacang", "Wall-nut"), 3),
+    (Text("Kacang peledak", "Explode-o-nut"), 49),
+    (Text("Kacang raksasa", "Giant nut"), 50),
+    (Text("Cherry Bomb", "Cherry Bomb"), 2),
+    (Text("Jalapeno", "Jalapeno"), 20),
+    (Text("Squash", "Squash"), 17),
+    (Text("Potato Mine", "Potato Mine"), 4),
+    (Text("Doom-shroom", "Doom-shroom"), 15),
+    (Text("Snow Pea", "Snow Pea"), 5),
+    (Text("Repeater", "Repeater"), 7),
+    (Text("Threepeater", "Threepeater"), 18),
+    (Text("Melon-pult", "Melon-pult"), 39),
+    (Text("Winter Melon", "Winter Melon"), 44),
+    (Text("Lily Pad", "Lily Pad"), 16),
+    (Text("Pot", "Flower Pot"), 33),
+];
 
 pub const FIRE_RATES: [i32; 5] = [3, 5, 7, 9, 15];
 
 pub const INSTANT: f32 = 1_000_000.0;
 pub const DAMAGES: [f32; 6] = [INSTANT, 1.5, 2.0, 3.0, 4.0, 5.0];
 
-pub const PATCHES: [Patch; 9] = [
+pub const PATCHES: [Patch; 10] = [
+    Patch::ConveyorPick,
     Patch::RapidFire,
     Patch::SunMultiplier,
     Patch::Damage,
@@ -67,6 +87,9 @@ impl Patch {
                     find::BOWLING_KILL,
                 )?);
                 Ok(hooks)
+            }
+            Self::ConveyorPick => {
+                Hook::pick_seed(process, find::ADD_SEED).map(|hook| vec![hook])
             }
             Self::SunMultiplier => {
                 Hook::multiply_sun(process, find::ADD_SUN).map(|hook| vec![hook])
